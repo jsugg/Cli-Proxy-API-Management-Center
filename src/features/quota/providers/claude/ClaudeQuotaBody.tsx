@@ -12,6 +12,7 @@ import { QuotaMeter } from '../../components/QuotaMeter';
 import { QuotaResetLabel } from '../../components/QuotaResetLabel';
 import { collectQuotaRowInstants, pickUrgentRowId } from '../../resetSchedule';
 import type { QuotaBodyProps } from '../../types';
+import { effectiveClaudeUsedPercent } from './scopedWindows';
 
 export function ClaudeQuotaBody({
   quota,
@@ -163,7 +164,7 @@ export function ClaudeQuotaBody({
         <div className={classes.quotaMessage}>{t('claude_quota.empty_windows')}</div>
       ) : (
         windows.map((window, index) => {
-          const used = window.usedPercent;
+          const used = effectiveClaudeUsedPercent(window, windows, now);
           const clampedUsed = used === null ? null : Math.max(0, Math.min(100, used));
           const remaining =
             clampedUsed === null ? null : Math.max(0, Math.min(100, 100 - clampedUsed));

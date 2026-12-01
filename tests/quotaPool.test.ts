@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { buildQuotaPools, maskQuotaIdentity } from '../src/features/quota/pool';
 import type { TFunction } from 'i18next';
 import { buildClaudeQuotaWindows } from '../src/features/quota/providers/claude/data';
+import { effectiveClaudeUsedPercent } from '../src/features/quota/providers/claude/scopedWindows';
 import { buildCodexQuotaWindows } from '../src/features/quota/providers/codex/data';
 import type { ClaudeQuotaState } from '../src/types';
 
@@ -218,6 +219,96 @@ describe('quota pool summaries', () => {
     );
     expect(pools[0].total).toBe(2);
     expect(pools[0].windows.filter((window) => window.known > 0)).toHaveLength(3);
+  });
+
+  describe('model-scoped windows are capped by the same account shared windows', () => {
+    const t = ((key: string) => key) as TFunction;
+    const weeklyReset = new Date(now + 3 * 86_400_000).toISOString();
+    const account = (weeklyUsed: number, fableUsed: number): ClaudeQuotaState =>
+      quota(null, {
+        windows: buildClaudeQuotaWindows(
+          {
+            seven_day: { utilization: weeklyUsed, resets_at: weeklyReset },
+            limits: [
+              { kind: 'weekly_all', percent: weeklyUsed, resets_at: weeklyReset, scope: null },
+              {
+                kind: 'weekly_scoped',
+                percent: fableUsed,
+                resets_at: weeklyReset,
+                is_active: true,
+                scope: { model: { id: null, display_name: 'Fable' } },
+              },
+            ],
+          },
+          t
+        ),
+      });
+    const accounts: Record<string, ClaudeQuotaState> = {
+      a: account(88, 100),
+      b: account(98, 100),
+      c: account(100, 81),
+      d: account(100, 56),
+    };
+    const poolFor = (names: string[]) =>
+      buildQuotaPools(names.map(entry), (item) => accounts[item.file.name], now)[0];
+    const find = (names: string[], id: string) =>
+      poolFor(names).windows.find((window) => window.id === id);
+
+    test('an exhausted weekly window leaves no usable Fable quota', () => {
+      expect(find(['a', 'b', 'c', 'd'], 'seven-day-fable')).toMatchObject({
+        known: 4,
+        remainingPercent: 0,
+      });
+      // Without the cap, the three observed accounts averaged 21% Fable remaining.
+      expect(find(['a', 'c', 'd'], 'seven-day-fable')?.remainingPercent).toBe(0);
+      expect(find(['a', 'c', 'd'], 'seven-day')?.remainingPercent).toBe(4);
+      expect(find(['a', 'b', 'c', 'd'], 'seven-day')?.remainingPercent).toBe(3.5);
+    });
+
+    test('caps by the five-hour window and every model-scoped window', () => {
+      const windows = [
+        { ...quota(10).windows[0] },
+        { ...quota(70).windows[0], id: 'five-hour', periodHours: 5 },
+        { ...quota(20).windows[0], id: 'seven-day-opus' },
+        { ...quota(90).windows[0], id: 'seven-day-sonnet' },
+        { ...quota(5).windows[0], id: 'seven-day-oauth-apps' },
+      ];
+      const pool = buildQuotaPools([entry('a')], () => quota(null, { windows }), now)[0];
+      const remaining = Object.fromEntries(pool.windows.map((w) => [w.id, w.remainingPercent]));
+      expect(remaining['seven-day']).toBe(90);
+      expect(remaining['five-hour']).toBeCloseTo(30);
+      expect(remaining['seven-day-opus']).toBeCloseTo(30);
+      expect(remaining['seven-day-sonnet']).toBeCloseTo(10);
+      expect(remaining['seven-day-oauth-apps']).toBe(95);
+    });
+
+    test('ignores shared windows that already reset or report no usable percent', () => {
+      const fable = { ...quota(40).windows[0], id: 'seven-day-fable' };
+      const reset = { ...quota(100).windows[0], resetAtMs: now };
+      const unknown = { ...quota(null).windows[0], id: 'five-hour', periodHours: 5 };
+      expect(effectiveClaudeUsedPercent(fable, [reset, unknown, fable], now)).toBe(40);
+      expect(effectiveClaudeUsedPercent({ ...fable, usedPercent: null }, [reset], now)).toBeNull();
+      expect(
+        effectiveClaudeUsedPercent(
+          { ...reset, resetAtMs: null },
+          [{ ...fable, usedPercent: 0 }],
+          now
+        )
+      ).toBe(100);
+    });
+
+    test('a different provider keeps its additional windows independent', () => {
+      const windows = [
+        { ...quota(100).windows[0], id: 'weekly' },
+        { ...quota(40).windows[0], id: 'seven-day-fable' },
+      ];
+      const pool = buildQuotaPools(
+        [{ type: 'codex' as const, file: { name: 'x', type: 'codex' } }],
+        () => quota(null, { windows }),
+        now
+      )[0];
+      expect(pool.windows.find((w) => w.id === 'seven-day-fable')?.remainingPercent).toBe(60);
+    });
   });
 
   test('disabled credentials are excluded even when supplied directly', () => {

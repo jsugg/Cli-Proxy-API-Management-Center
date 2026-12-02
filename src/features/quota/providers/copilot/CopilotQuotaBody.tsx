@@ -5,13 +5,18 @@ import { buildResetDisplay } from '@/utils/quota';
 import { QuotaMeter } from '../../components/QuotaMeter';
 import { QuotaResetLabel } from '../../components/QuotaResetLabel';
 import type { QuotaBodyProps } from '../../types';
+import { copilotUnavailableReason } from './data';
 
-export function CopilotQuotaBody({ quota, classes }: QuotaBodyProps<CopilotQuotaState>) {
+export function CopilotQuotaBody({ quota, classes, file }: QuotaBodyProps<CopilotQuotaState>) {
   const { t, i18n } = useTranslation();
   const now = useNow();
   const data = quota.data;
-  if (!data?.buckets?.length)
-    return <div className={classes.quotaMessage}>{t('copilot_quota.no_data')}</div>;
+  const unavailable = copilotUnavailableReason(file, data?.chatEnabled, now);
+  if (!data || unavailable || !data.buckets.length) {
+    return (
+      <div className={classes.quotaMessage}>{t(`copilot_quota.${unavailable ?? 'no_data'}`)}</div>
+    );
+  }
 
   const locale = i18n.resolvedLanguage;
   const reset = buildResetDisplay(null, data.resetAtMs, now, locale);

@@ -91,6 +91,7 @@
     "overview_flat": "Không đổi trong khoảng"
   },
   "quota_pool": {
+    "unavailable_count": "{{count}} không khả dụng",
     "title": "Hạn mức còn lại theo nhà cung cấp",
     "accounts_one": "{{count}} thông tin xác thực đang bật",
     "accounts": "{{count}} thông tin xác thực đang bật",
@@ -148,6 +149,7 @@
     "failure": "Thất bại",
     "unknown_error": "Lỗi không xác định",
     "quota_update_required": "Vui lòng cập nhật phiên bản CPA hoặc kiểm tra bản cập nhật",
+    "quota_read_failed": "Không thể đọc hạn mức qua proxy.",
     "quota_check_credential": "Vui lòng kiểm tra trạng thái credential",
     "copy": "Sao chép",
     "expand": "Mở rộng",
@@ -570,6 +572,8 @@
     "plan_ultra_lite": "Ultra Lite"
   },
   "antigravity_quota": {
+    "verification_required": "Google yêu cầu xác minh tài khoản này trước khi dùng Antigravity.",
+    "request_failed": "Không thể đọc hạn mức Antigravity qua proxy.",
     "title": "Quota Antigravity",
     "empty_title": "Không có File xác thực Antigravity",
     "empty_desc": "Tải lên credential Antigravity để xem quota còn lại.",
@@ -2540,6 +2544,8 @@
     "empty_desc": "Tải lên file credential Devin hoặc đăng nhập bằng CLI backend để truy vấn quota."
   },
   "copilot_quota": {
+    "chat_disabled": "GitHub đã tắt Copilot Chat cho tài khoản này.",
+    "seat_unavailable": "Tài khoản này không thể xử lý yêu cầu Copilot.",
     "title": "Quota GitHub Copilot",
     "empty_title": "Không có credential GitHub Copilot",
     "empty_desc": "Đăng nhập bằng GitHub Copilot OAuth hoặc tải lên file credential GitHub Copilot để truy vấn quota.",

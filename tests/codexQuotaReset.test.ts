@@ -32,7 +32,17 @@ function setup(body: unknown, statusCode = 200) {
     calls.push('clear');
     return { status: 'ok', auth_index: 'test-index', recovered: true };
   });
-  mocks.push(request, clear);
+  const capture = spyOn(apiClient, 'captureConnection').mockReturnValue(apiClient);
+  const observe = spyOn(apiClient, 'post').mockImplementation(async () => {
+    calls.push('observe');
+    return {
+      provider: 'codex',
+      auth_index: 'test-index',
+      observed_at: '2026-12-02T16:00:00Z',
+      quota: {},
+    };
+  });
+  mocks.push(request, clear, capture, observe);
   return { calls, request, clear };
 }
 
@@ -42,7 +52,7 @@ describe('Codex reset gateway cooldown', () => {
     async (code) => {
       const { calls, clear } = setup({ code, windows_reset: 0 });
       await reset();
-      expect(calls.slice(0, 3)).toEqual(['consume', 'clear', 'read']);
+      expect(calls).toEqual(['consume', 'clear', 'observe', 'read']);
       expect(clear).toHaveBeenCalledTimes(1);
       expect(clear).toHaveBeenCalledWith('test-index');
     }

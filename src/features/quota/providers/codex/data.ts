@@ -15,13 +15,13 @@ import type {
   CodexUsagePayload,
 } from '@/types';
 import { apiCallApi, authFilesApi, getApiCallErrorMessage } from '@/services/api';
+import { readSubscriptionQuota } from '@/services/api/subscriptionQuota';
 import { guardConfigConnection } from '@/services/api/configValue';
 import { isRecord } from '@/utils/helpers';
 import {
   CODEX_RATE_LIMIT_RESET_CREDITS_URL,
   CODEX_RATE_LIMIT_RESET_CREDITS_CONSUME_URL,
   CODEX_SUBSCRIPTION_URL,
-  CODEX_USAGE_URL,
   CODEX_REQUEST_HEADERS,
   normalizeNumberValue,
   normalizePlanType,
@@ -36,6 +36,7 @@ import {
   resolveCodexSubscriptionActiveUntil,
   formatCodexResetLabel,
   createStatusError,
+  getStatusFromError,
   isCodexFile,
   isDisabledAuthFile,
 } from '@/utils/quota';
@@ -428,22 +429,16 @@ const fetchCodexQuota = async (file: AuthFileItem, t: TFunction): Promise<CodexQ
   const accountId = resolveCodexChatgptAccountId(file);
   const requestHeader = buildCodexRequestHeader(file);
 
-  const [result, liveSubscriptionActiveUntil] = await Promise.all([
-    apiCallApi.request({
-      authIndex,
-      method: 'GET',
-      url: CODEX_USAGE_URL,
-      header: requestHeader,
+  const assertConnection = guardConfigConnection();
+  const [observation, liveSubscriptionActiveUntil] = await Promise.all([
+    readSubscriptionQuota('codex', authIndex, file.name).catch((error: unknown) => {
+      throw createStatusError(t('common.quota_read_failed'), getStatusFromError(error));
     }),
     fetchCodexSubscriptionActiveUntil(authIndex, accountId, requestHeader),
   ]);
 
-  if (result.statusCode < 200 || result.statusCode >= 300) {
-    throw createStatusError(getApiCallErrorMessage(result), result.statusCode);
-  }
-
-  const payload = parseCodexUsagePayload(result.body ?? result.bodyText);
-  const observedAt = new Date().toISOString();
+  const { quota, observedAt } = observation;
+  const payload = parseCodexUsagePayload(quota);
   if (!payload) {
     throw new Error(t('codex_quota.empty_windows'));
   }
@@ -452,6 +447,7 @@ const fetchCodexQuota = async (file: AuthFileItem, t: TFunction): Promise<CodexQ
   const accountCredits = normalizeCodexAccountCredits(payload.credits);
   const resetCredits = payload.rate_limit_reset_credits ?? payload.rateLimitResetCredits ?? null;
   const usageResetCreditsData = normalizeCodexResetCreditsPayload(resetCredits);
+  assertConnection();
   const resetCreditsData = await fetchCodexResetCredits(authIndex, requestHeader, t);
   const resetCreditsCountFromDetails =
     resetCreditsData.credits.length > 0 ? resetCreditsData.credits.length : null;

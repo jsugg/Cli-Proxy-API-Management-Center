@@ -14,11 +14,11 @@ import type {
   ClaudeUsageWindow,
   ClaudeUsagePayload,
 } from '@/types';
-import { apiCallApi, getApiCallErrorMessage } from '@/services/api';
+import { apiCallApi } from '@/services/api';
+import { readSubscriptionQuota } from '@/services/api/subscriptionQuota';
 import { normalizeClaudeUsageSnapshot } from '@/services/api/claudeUsage';
 import {
   CLAUDE_PROFILE_URL,
-  CLAUDE_USAGE_URL,
   CLAUDE_REQUEST_HEADERS,
   CLAUDE_USAGE_WINDOW_KEYS,
   claudePeriodHours,
@@ -28,6 +28,7 @@ import {
   formatQuotaResetTime,
   resolveResetMs,
   createStatusError,
+  getStatusFromError,
   isClaudeFile,
   isDisabledAuthFile,
 } from '@/utils/quota';
@@ -213,12 +214,7 @@ const fetchClaudeQuota = async (file: AuthFileItem, t: TFunction): Promise<Claud
   }
 
   const [usageResult, profileResult] = await Promise.allSettled([
-    apiCallApi.request({
-      authIndex,
-      method: 'GET',
-      url: CLAUDE_USAGE_URL,
-      header: { ...CLAUDE_REQUEST_HEADERS, Accept: 'application/json' },
-    }),
+    readSubscriptionQuota('claude', authIndex, file.name),
     apiCallApi.request({
       authIndex,
       method: 'GET',
@@ -228,16 +224,11 @@ const fetchClaudeQuota = async (file: AuthFileItem, t: TFunction): Promise<Claud
   ]);
 
   if (usageResult.status === 'rejected') {
-    throw usageResult.reason;
+    throw createStatusError(t('common.quota_read_failed'), getStatusFromError(usageResult.reason));
   }
 
-  const result = usageResult.value;
-
-  if (result.statusCode < 200 || result.statusCode >= 300) {
-    throw createStatusError(getApiCallErrorMessage(result), result.statusCode);
-  }
-
-  const payload = parseClaudeUsagePayload(result.body ?? result.bodyText);
+  const { quota, observedAt } = usageResult.value;
+  const payload = parseClaudeUsagePayload(quota);
   if (!payload) {
     throw new Error(t('claude_quota.empty_windows'));
   }
@@ -266,7 +257,7 @@ const fetchClaudeQuota = async (file: AuthFileItem, t: TFunction): Promise<Claud
     windows,
     extraUsage: snapshot.extraUsage,
     dollarWindows,
-    observedAt: new Date().toISOString(),
+    observedAt,
     planType,
   };
 };

@@ -1,11 +1,4 @@
-import { apiCallApi, getApiCallErrorMessage } from './apiCall';
-import {
-  ANTIGRAVITY_CODE_ASSIST_URL,
-  ANTIGRAVITY_REQUEST_HEADERS,
-  createStatusError,
-  normalizeStringValue,
-  parseAntigravityPayload,
-} from '@/utils/quota';
+import { normalizeStringValue, parseAntigravityPayload } from '@/utils/quota';
 
 export type AntigravitySubscriptionPlan = 'free' | 'pro' | 'ultra' | 'ultra-lite' | 'unknown';
 
@@ -24,8 +17,6 @@ type RawTierPayload = {
   id?: unknown;
   name?: unknown;
 };
-
-const CODE_ASSIST_REQUEST_BODY = JSON.stringify({ metadata: { ideType: 'ANTIGRAVITY' } });
 
 const PLAN_BY_TIER_ID = new Map<string, AntigravitySubscriptionPlan>([
   ['free-tier', 'free'],
@@ -67,22 +58,4 @@ export const parseAntigravitySubscriptionSummary = (
     tierId: effectiveTier.id,
     tierName: effectiveTier.name,
   };
-};
-
-export const antigravitySubscriptionApi = {
-  async get(authIndex: string): Promise<AntigravitySubscriptionSummary | null> {
-    const result = await apiCallApi.request({
-      authIndex,
-      method: 'POST',
-      url: ANTIGRAVITY_CODE_ASSIST_URL,
-      header: { ...ANTIGRAVITY_REQUEST_HEADERS },
-      data: CODE_ASSIST_REQUEST_BODY,
-    });
-
-    if (result.statusCode < 200 || result.statusCode >= 300) {
-      throw createStatusError(getApiCallErrorMessage(result), result.statusCode);
-    }
-
-    return parseAntigravitySubscriptionSummary(result.body ?? result.bodyText);
-  },
 };

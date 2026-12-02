@@ -281,6 +281,7 @@ const normalizeAuthFileEntry = (
   const priority = readIntegerField(entry['priority']);
   const weight = readIntegerField(entry['weight']);
   const supportsQuota = readBooleanField(entry['supports_quota'] ?? entry.supportsQuota);
+  const chatEnabled = readBooleanField(entry['chat_enabled'] ?? entry.chatEnabled);
   const quotaProvider =
     readTextField(entry, 'quota_provider') || readTextField(entry, 'quotaProvider');
   const quotaPluginId =
@@ -296,6 +297,7 @@ const normalizeAuthFileEntry = (
     runtimeOnly: readRuntimeOnlyField(entry),
     authIndex: normalizeRecentRequestAuthIndex(entry['auth_index'] ?? entry.authIndex),
     ...(supportsQuota !== undefined ? { supportsQuota } : {}),
+    ...(chatEnabled !== undefined ? { chatEnabled } : {}),
     ...(quotaProvider ? { quotaProvider } : {}),
     quotaPluginId: quotaPluginId || undefined,
     recentRequests: normalizeRecentRequestBuckets(entry.recent_requests ?? entry.recentRequests),

@@ -91,6 +91,7 @@
     "overview_flat": "範圍內無變化"
   },
   "quota_pool": {
+    "unavailable_count": "{{count}} 個無法使用",
     "title": "各提供商剩餘額度",
     "accounts": "{{count}} 個已啟用憑證",
     "unknown": "未知",
@@ -147,6 +148,7 @@
     "failure": "失敗",
     "unknown_error": "未知錯誤",
     "quota_update_required": "請更新 CPA 版本或檢查更新",
+    "quota_read_failed": "無法透過代理伺服器讀取配額。",
     "quota_check_credential": "請檢查憑證狀態",
     "copy": "複製",
     "expand": "展開",
@@ -567,6 +569,8 @@
     "plan_ultra_lite": "Ultra Lite"
   },
   "antigravity_quota": {
+    "verification_required": "Google 要求先驗證此帳戶才能使用 Antigravity。",
+    "request_failed": "無法透過代理伺服器讀取 Antigravity 配額。",
     "title": "Antigravity 配額",
     "empty_title": "暫無 Antigravity 驗證",
     "empty_desc": "上傳 Antigravity 驗證檔案後即可查看配額。",
@@ -731,6 +735,8 @@
     "empty_desc": "上傳 Devin 憑證檔案或透過後端 CLI 登入後，即可查詢額度。"
   },
   "copilot_quota": {
+    "chat_disabled": "GitHub 已停用此帳戶的 Copilot Chat。",
+    "seat_unavailable": "此帳戶無法處理 Copilot 請求。",
     "title": "GitHub Copilot 額度",
     "empty_title": "暫無 GitHub Copilot 憑證",
     "empty_desc": "使用 GitHub Copilot OAuth 登入或上傳 GitHub Copilot 驗證檔案以查詢額度。",

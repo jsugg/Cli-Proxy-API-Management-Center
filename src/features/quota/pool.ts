@@ -1,4 +1,5 @@
 import type { ClaudeQuotaState, CodexQuotaState, CopilotQuotaState } from '@/types';
+import { copilotUnavailableReason } from './providers/copilot/data';
 import { getQuotaCacheKey } from '@/utils/quota/identity';
 import type { QuotaFileEntry } from './logic';
 import type { QuotaCardState } from './providers';
@@ -29,6 +30,7 @@ export interface QuotaPoolWindow {
 export interface QuotaPool {
   provider: 'claude' | 'codex' | 'copilot';
   total: number;
+  unavailable?: number;
   windows: QuotaPoolWindow[];
 }
 
@@ -208,7 +210,19 @@ function buildCopilotPool(
     return group;
   };
   const percentTotals = new Map<QuotaPoolWindow, { sum: number; count: number; counted: number }>();
-  const states = accounts.map((account) => quotaFor(account) as CopilotQuotaState | undefined);
+  let unavailable = 0;
+  const states = accounts.flatMap((entry) => {
+    const state = quotaFor(entry) as CopilotQuotaState | undefined;
+    const chatEnabled =
+      state?.status === 'success' && isFreshObservation(state.observedAt, now)
+        ? state.data?.chatEnabled
+        : undefined;
+    if (copilotUnavailableReason(entry.file, chatEnabled, now)) {
+      unavailable += 1;
+      return [];
+    }
+    return [state];
+  });
   const loaded = states.filter(
     (state): state is CopilotQuotaState =>
       state?.status === 'success' && Boolean(state.data?.buckets?.length)
@@ -264,7 +278,7 @@ function buildCopilotPool(
   }
   const order = Object.keys(COPILOT_POOL_WINDOWS);
   const windows = [...groups.values()].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
-  return { provider: 'copilot', total: accounts.length, windows };
+  return { provider: 'copilot', total: accounts.length, unavailable, windows };
 }
 
 export { maskQuotaIdentity } from '@/utils/quota/identity';

@@ -91,6 +91,7 @@
     "overview_flat": "Aralıkta değişiklik yok"
   },
   "quota_pool": {
+    "unavailable_count": "{{count}} kullanılamıyor",
     "title": "Sağlayıcıya göre kalan kota",
     "accounts_one": "{{count}} etkin kimlik bilgisi",
     "accounts": "{{count}} etkin kimlik bilgisi",
@@ -148,6 +149,7 @@
     "failure": "Başarısız",
     "unknown_error": "Bilinmeyen Hata",
     "quota_update_required": "CPA Sürümünü Güncelle veya Güncellemeleri Kontrol Et",
+    "quota_read_failed": "Kota proxy üzerinden okunamadı.",
     "quota_check_credential": "Kimlik Bilgisi Durumunu Kontrol Et",
     "copy": "Kopyala",
     "expand": "Genişlet",
@@ -570,6 +572,8 @@
     "plan_ultra_lite": "Ultra Lite"
   },
   "antigravity_quota": {
+    "verification_required": "Google, Antigravity’yi kullanmadan önce bu hesabı doğrulamanızı istiyor.",
+    "request_failed": "Antigravity kotası proxy üzerinden okunamadı.",
     "title": "Antigravity Kotası",
     "empty_title": "Antigravity Kimlik Dosyası Yok",
     "empty_desc": "Kalan Kotayı Görmek için Bir Antigravity Kimlik Bilgisi Yükle.",
@@ -747,6 +751,8 @@
     "empty_desc": "Kotayı Sormak için Bir Devin Kimlik Dosyası Yükle veya Arka Uç CLI ile Giriş Yap."
   },
   "copilot_quota": {
+    "chat_disabled": "GitHub bu hesap için Copilot Chat’i devre dışı bıraktı.",
+    "seat_unavailable": "Bu hesap Copilot isteklerini işleyemiyor.",
     "title": "GitHub Copilot Kotası",
     "empty_title": "GitHub Copilot Kimlik Bilgisi Yok",
     "empty_desc": "Kotayı Sormak için GitHub Copilot OAuth ile Giriş Yap veya Bir GitHub Copilot Kimlik Dosyası Yükle.",

@@ -91,6 +91,7 @@
     "overview_flat": "范围内无变化"
   },
   "quota_pool": {
+    "unavailable_count": "{{count}} 个不可用",
     "title": "各提供商剩余额度",
     "accounts": "{{count}} 个已启用凭证",
     "unknown": "未知",
@@ -147,6 +148,7 @@
     "failure": "失败",
     "unknown_error": "未知错误",
     "quota_update_required": "请更新 CPA 版本或检查更新",
+    "quota_read_failed": "无法通过代理读取配额。",
     "quota_check_credential": "请检查凭证状态",
     "copy": "复制",
     "expand": "展开",
@@ -567,6 +569,8 @@
     "plan_ultra_lite": "Ultra Lite"
   },
   "antigravity_quota": {
+    "verification_required": "Google 要求验证此账户后才能使用 Antigravity。",
+    "request_failed": "无法通过代理读取 Antigravity 配额。",
     "title": "Antigravity 额度",
     "empty_title": "暂无 Antigravity 认证",
     "empty_desc": "上传 Antigravity 认证文件后即可查看额度。",
@@ -731,6 +735,8 @@
     "empty_desc": "上传 Devin 凭据文件或通过后端 CLI 登录后，即可查询额度。"
   },
   "copilot_quota": {
+    "chat_disabled": "GitHub 已为此账户禁用 Copilot Chat。",
+    "seat_unavailable": "此账户无法处理 Copilot 请求。",
     "title": "GitHub Copilot 额度",
     "empty_title": "暂无 GitHub Copilot 凭据",
     "empty_desc": "使用 GitHub Copilot OAuth 登录或上传 GitHub Copilot 认证文件以查询额度。",

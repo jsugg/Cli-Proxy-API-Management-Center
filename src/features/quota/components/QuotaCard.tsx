@@ -234,6 +234,7 @@ export function QuotaCard(props: QuotaCardProps) {
         ) : quota && !retainedClaudeUsage ? (
           <adapter.Body
             quota={quota}
+            file={file}
             classes={quotaClasses}
             planItems={claudePlanItems}
             afterPlan={entry.type === 'codex' ? codexAfterPlan : claudeAfterPlan}
@@ -252,6 +253,7 @@ export function QuotaCard(props: QuotaCardProps) {
         {retainedClaudeUsage && quota && (
           <adapter.Body
             quota={quota}
+            file={file}
             classes={quotaClasses}
             planItems={claudePlanItems}
             afterPlan={claudeAfterPlan}

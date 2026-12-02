@@ -66,6 +66,7 @@ export interface AuthFileItem {
   runtimeOnly?: boolean | string;
   disabled?: boolean;
   unavailable?: boolean;
+  chatEnabled?: boolean;
   status?: string;
   statusMessage?: string;
   lastRefresh?: string | number;

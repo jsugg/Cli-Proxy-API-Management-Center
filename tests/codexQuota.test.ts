@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, mock, spyOn, test } from 'bun:test';
 import type { TFunction } from 'i18next';
 import {
   CODEX_CONFIG,
@@ -6,17 +6,26 @@ import {
   normalizeCodexAccountCredits,
 } from '@/features/quota/providers/codex/data';
 import type { CodexQuotaState, CodexUsagePayload } from '@/types';
-import { apiCallApi, type ApiCallRequest, type ApiCallResult } from '@/services/api';
+import { apiCallApi, apiClient, type ApiCallRequest, type ApiCallResult } from '@/services/api';
 import {
   CODEX_RATE_LIMIT_RESET_CREDITS_URL,
   CODEX_SUBSCRIPTION_URL,
-  CODEX_USAGE_URL,
   normalizeCodexResetCreditsPayload,
   parseCodexUsagePayload,
 } from '@/utils/quota';
 
 const t = ((key: string) => key) as TFunction;
 const originalApiCallRequest = apiCallApi.request;
+const observedAt = '2026-12-02T16:00:00Z';
+const mockQuotaObservation = (authIndex: string, quota: CodexUsagePayload) => {
+  spyOn(apiClient, 'captureConnection').mockReturnValue(apiClient);
+  return spyOn(apiClient, 'post').mockResolvedValue({
+    provider: 'codex',
+    auth_index: authIndex,
+    observed_at: observedAt,
+    quota,
+  });
+};
 
 const result = (statusCode: number, body: unknown = null): ApiCallResult => ({
   statusCode,
@@ -64,6 +73,7 @@ const CURRENT_CODEX_USAGE_PAYLOAD: CodexUsagePayload = {
 
 afterEach(() => {
   apiCallApi.request = originalApiCallRequest;
+  mock.restore();
 });
 
 describe('Codex current usage payload', () => {
@@ -134,16 +144,12 @@ describe('Codex account credits', () => {
     });
   });
 
-  test('reads credits from the existing usage request and forwards them into quota state', async () => {
-    const requests: ApiCallRequest[] = [];
+  test('reads credits from the hub observation and forwards them into quota state', async () => {
+    const post = mockQuotaObservation('codex:1', {
+      ...CURRENT_CODEX_USAGE_PAYLOAD,
+      credits: { has_credits: true, unlimited: false, balance: '8.75' },
+    });
     apiCallApi.request = async (payload) => {
-      requests.push(payload);
-      if (payload.url === CODEX_USAGE_URL) {
-        return result(200, {
-          ...CURRENT_CODEX_USAGE_PAYLOAD,
-          credits: { has_credits: true, unlimited: false, balance: '8.75' },
-        });
-      }
       if (payload.url === CODEX_RATE_LIMIT_RESET_CREDITS_URL) {
         return result(200, { available_count: 1, credits: [] });
       }
@@ -155,21 +161,21 @@ describe('Codex account credits', () => {
       t
     );
     const state = CODEX_CONFIG.buildSuccessState(data);
-    expect(Number.isFinite(Date.parse(state.observedAt ?? ''))).toBeTrue();
+    expect(state.observedAt).toBe(observedAt);
     expect(state.observedAt).toBe(data.observedAt);
     expect(state.creditBalance).toBe('8.75');
     expect(state.creditsUnlimited).toBeFalse();
     expect(state.rateLimitResetCreditsAvailableCount).toBe(1);
-    expect(requests.filter((request) => request.url === CODEX_USAGE_URL)).toHaveLength(1);
+    expect(post).toHaveBeenCalledWith('/credentials/quota', { auth_index: 'codex:1' });
   });
 });
 
 describe('Codex live subscription renewal', () => {
   test('prefers the live active_until and sends the encoded account ID', async () => {
     const requests: ApiCallRequest[] = [];
+    mockQuotaObservation('codex:1', CURRENT_CODEX_USAGE_PAYLOAD);
     apiCallApi.request = async (payload) => {
       requests.push(payload);
-      if (payload.url === CODEX_USAGE_URL) return result(200, CURRENT_CODEX_USAGE_PAYLOAD);
       if (payload.url === CODEX_RATE_LIMIT_RESET_CREDITS_URL) {
         return result(200, { available_count: 0, credits: [] });
       }
@@ -203,8 +209,8 @@ describe('Codex live subscription renewal', () => {
   });
 
   test('falls back to the credential date when the subscription probe fails', async () => {
+    mockQuotaObservation('codex:2', CURRENT_CODEX_USAGE_PAYLOAD);
     apiCallApi.request = async (payload) => {
-      if (payload.url === CODEX_USAGE_URL) return result(200, CURRENT_CODEX_USAGE_PAYLOAD);
       if (payload.url === CODEX_RATE_LIMIT_RESET_CREDITS_URL) {
         return result(200, { available_count: 0, credits: [] });
       }

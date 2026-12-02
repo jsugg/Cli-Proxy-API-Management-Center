@@ -4,7 +4,7 @@ import type { QuotaCardState } from './providers';
 import type { QuotaProviderType } from './providers/types';
 
 /**
- * Providers whose quota read is a set of provider GET requests with no side effects.
+ * Providers with bounded quota lookups suitable for automatic refresh.
  * Others keep click-to-load; Devin has its own once-per-visit loader.
  */
 export const AUTO_REVALIDATE_PROVIDERS: ReadonlySet<QuotaProviderType> = new Set([

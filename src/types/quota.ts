@@ -263,6 +263,7 @@ export interface AntigravityQuotaState {
   status: 'idle' | 'loading' | 'success' | 'error';
   groups: AntigravityQuotaGroup[];
   subscription?: AntigravityQuotaSubscription | null;
+  observedAt?: string;
   serverTimeOffsetMs?: number | null;
   error?: string;
   errorStatus?: number;
@@ -361,6 +362,7 @@ export interface CopilotQuotaBucket {
 
 /** Whitelisted quota observation, never the credential-bearing response. */
 export interface CopilotQuotaData {
+  chatEnabled: boolean | null;
   buckets: CopilotQuotaBucket[];
   /** Monthly reset instant from `quota_reset_date_utc` (or `quota_reset_date`). */
   resetAtMs: number | null;

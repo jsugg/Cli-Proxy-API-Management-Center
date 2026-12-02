@@ -7,6 +7,7 @@
  * 初始化时抛错并列出缺失清单，替代旧字符串 styleMap 的静默 class="undefined"。
  */
 
+import type { AuthFileItem } from '@/types';
 import type { ReactNode } from 'react';
 
 export interface QuotaClassMap {
@@ -107,6 +108,7 @@ export function bindQuotaClasses(module: Record<string, string>, source: string)
 
 export interface QuotaBodyProps<TState> {
   quota: TState;
+  file?: AuthFileItem;
   classes: QuotaClassMap;
   /** Host-owned chips appended to the provider's plan row (`codexPlanItem` spans). */
   planItems?: ReactNode;

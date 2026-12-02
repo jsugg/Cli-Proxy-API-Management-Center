@@ -1,8 +1,7 @@
-import { captureApiCallApi, type ApiCallResult } from '@/services/api/apiCall';
-import { authFilesApi } from '@/services/api/authFiles';
-import { apiClient } from '@/services/api/client';
-import { captureQuotaCacheGeneration, commitIfQuotaCacheCurrent } from '@/stores/useQuotaStore';
+import { classifyAuthFileAvailability } from '@/features/authFiles/availability';
+import { readSubscriptionQuota, SubscriptionQuotaError } from '@/services/api/subscriptionQuota';
 import type {
+  AuthFileItem,
   CopilotQuotaBucket,
   CopilotQuotaBucketId,
   CopilotQuotaData,
@@ -58,17 +57,19 @@ function parseResetAt(body: Record<string, unknown>): number | null {
 
 /** Keep only quota/display fields from GitHub's `copilot_internal/user` response. */
 export function parseCopilotQuota(body: unknown): CopilotQuotaData | null {
-  if (!isRecord(body) || !isRecord(body.quota_snapshots)) return null;
-  const snapshots = body.quota_snapshots;
+  if (!isRecord(body)) return null;
+  const chatEnabled = typeof body.chat_enabled === 'boolean' ? body.chat_enabled : null;
+  const snapshots = isRecord(body.quota_snapshots) ? body.quota_snapshots : {};
   const buckets = COPILOT_BUCKET_IDS.map((id) => parseBucket(id, snapshots[id])).filter(
     (bucket): bucket is CopilotQuotaBucket => bucket !== null
   );
-  if (!buckets.length) return null;
+  if (!buckets.length && chatEnabled !== false) return null;
   const premium = snapshots.premium_interactions;
   const login = typeof body.login === 'string' ? body.login.trim() : '';
   const plan = typeof body.copilot_plan === 'string' ? body.copilot_plan.trim() : '';
   return {
     buckets,
+    chatEnabled,
     resetAtMs: parseResetAt(body),
     plan: PLAN.test(plan) ? plan : null,
     login: GITHUB_LOGIN.test(login) ? login : null,
@@ -76,7 +77,21 @@ export function parseCopilotQuota(body: unknown): CopilotQuotaData | null {
   };
 }
 
-export const COPILOT_CONFIG: QuotaProviderData<CopilotQuotaState, CopilotQuotaData> = {
+export function copilotUnavailableReason(
+  file: AuthFileItem | undefined,
+  chatEnabled: boolean | null | undefined,
+  now: number
+): 'chat_disabled' | 'seat_unavailable' | null {
+  if (chatEnabled === false || file?.chatEnabled === false) return 'chat_disabled';
+  if (file && classifyAuthFileAvailability(file, now).state === 'attention') {
+    return 'seat_unavailable';
+  }
+  return null;
+}
+
+type CopilotQuotaObservation = { observedAt: string; data: CopilotQuotaData };
+
+export const COPILOT_CONFIG: QuotaProviderData<CopilotQuotaState, CopilotQuotaObservation> = {
   type: 'copilot',
   i18nPrefix: 'copilot_quota',
   filterFn: (file) =>
@@ -84,7 +99,6 @@ export const COPILOT_CONFIG: QuotaProviderData<CopilotQuotaState, CopilotQuotaDa
     !isDisabledAuthFile(file) &&
     !isPluginQuotaFile(file),
   fetchQuota: async (file, t) => {
-    // Messages never include transport errors or bodies: they can carry the token or account data.
     const fail = (key: string, params?: Record<string, unknown>) =>
       new Error(t(`copilot_quota.${key}`, params));
     const authIndex = normalizeAuthIndex(file.authIndex ?? file.auth_index);
@@ -96,49 +110,24 @@ export const COPILOT_CONFIG: QuotaProviderData<CopilotQuotaState, CopilotQuotaDa
     ) {
       throw fail('unavailable');
     }
-    const revision = apiClient.getConnectionRevision();
-    const generation = captureQuotaCacheGeneration(file.name);
-    const isCurrent = () =>
-      revision === apiClient.getConnectionRevision() &&
-      commitIfQuotaCacheCurrent(generation, () => {});
-    const client = captureApiCallApi(isCurrent);
-    let credential: unknown;
+    let observation: Awaited<ReturnType<typeof readSubscriptionQuota>>;
     try {
-      credential = JSON.parse(await authFilesApi.downloadText(file.name));
-    } catch {
-      throw fail('credential_unreadable');
-    }
-    if (!isCurrent()) throw fail('unavailable');
-    if (!isRecord(credential) || credential.type !== 'copilot') throw fail('credential_unreadable');
-    // Copilot access_token is for inference; only refresh_token holds the GitHub OAuth token.
-    const token = credential.refresh_token;
-    if (typeof token !== 'string' || !/^[A-Za-z0-9._~-]+$/.test(token)) throw fail('no_token');
-    let result: ApiCallResult;
-    try {
-      result = await client.request({
-        authIndex,
-        method: 'GET',
-        url: 'https://api.github.com/copilot_internal/user',
-        header: {
-          Authorization: `Bearer ${token}`,
-          'User-Agent': 'copilot/1.0.114',
-          Accept: 'application/json',
-        },
-      });
-    } catch {
+      observation = await readSubscriptionQuota('copilot', authIndex, file.name);
+    } catch (error: unknown) {
+      const status = error instanceof SubscriptionQuotaError ? error.status : undefined;
+      if (error instanceof SubscriptionQuotaError && error.kind === 'stale')
+        throw fail('unavailable');
+      if (status === 401 || status === 403) throw fail('token_rejected', { status });
+      if (status !== undefined) throw fail('http_error', { status });
       throw fail('request_failed');
     }
-    if (!isCurrent()) throw fail('unavailable');
-    const status = result.statusCode;
-    if (status === 401 || status === 403) throw fail('token_rejected', { status });
-    if (status < 200 || status >= 300) throw fail('http_error', { status });
-    const data = parseCopilotQuota(result.body);
+    const data = parseCopilotQuota(observation.quota);
     if (!data) throw fail('no_data');
-    return data;
+    return { observedAt: observation.observedAt, data };
   },
   storeSelector: (state) => state.copilotQuota,
   storeSetter: 'setCopilotQuota',
   buildLoadingState: () => ({ status: 'loading' }),
-  buildSuccessState: (data) => ({ status: 'success', data, observedAt: new Date().toISOString() }),
+  buildSuccessState: ({ data, observedAt }) => ({ status: 'success', data, observedAt }),
   buildErrorState: (error, errorStatus) => ({ status: 'error', error, errorStatus }),
 };

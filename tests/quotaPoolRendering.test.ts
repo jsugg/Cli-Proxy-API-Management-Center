@@ -178,14 +178,29 @@ test('a GitHub Copilot summary card shows monthly buckets and marks unlimited se
 });
 
 const copilotSummary = (
-  seats: Record<string, { unlimited: boolean; remaining?: number; entitlement?: number }>,
+  seats: Record<
+    string,
+    {
+      unlimited: boolean;
+      remaining?: number;
+      entitlement?: number;
+      chatEnabled?: boolean;
+      inventoryChatEnabled?: boolean;
+      unavailable?: boolean;
+    }
+  >,
   now: number
 ) =>
   renderToStaticMarkup(
     createElement(QuotaPoolSummary, {
       entries: Object.keys(seats).map((name) => ({
         type: 'copilot' as const,
-        file: { name, type: 'copilot' },
+        file: {
+          name,
+          type: 'copilot',
+          unavailable: seats[name].unavailable,
+          chatEnabled: seats[name].inventoryChatEnabled,
+        },
       })),
       quotaFor: (entry) => {
         const seat = seats[entry.file.name];
@@ -207,6 +222,7 @@ const copilotSummary = (
             plan: null,
             login: null,
             creditsUsed: null,
+            chatEnabled: seat.chatEnabled ?? null,
           },
         } as never;
       },
@@ -271,4 +287,21 @@ test('all-unlimited Copilot seats read Unlimited without limited detail', async 
   expect(markup).toContain('2/2 observed<');
   expect(markup).not.toContain('exhausted');
   expect(markup).not.toContain('used');
+});
+
+test('Copilot excludes chat-disabled and runtime-unavailable seats from usable pooled quota', async () => {
+  await i18n.changeLanguage('en');
+  const markup = copilotSummary(
+    {
+      business: { unlimited: true, chatEnabled: false },
+      inventoryBlocked: { unlimited: true, inventoryChatEnabled: false },
+      expired: { unlimited: true, unavailable: true },
+      enterprise: { unlimited: false, chatEnabled: true, remaining: 0, entitlement: 50_000 },
+    },
+    Date.now()
+  );
+  expect(markup).toContain('3 unavailable');
+  expect(premiumRow(markup)).toContain('<strong>0% remaining</strong>');
+  expect(premiumRow(markup)).toContain('1/4 observed');
+  expect(markup).not.toContain('Unlimited');
 });

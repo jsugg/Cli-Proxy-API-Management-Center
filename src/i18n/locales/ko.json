@@ -91,6 +91,7 @@
     "overview_flat": "범위 내 변화 없음"
   },
   "quota_pool": {
+    "unavailable_count": "{{count}}개 사용 불가",
     "title": "제공업체별 남은 할당량",
     "accounts_one": "활성 인증 정보 {{count}}개",
     "accounts": "활성 인증 정보 {{count}}개",
@@ -148,6 +149,7 @@
     "failure": "실패",
     "unknown_error": "알 수 없는 오류",
     "quota_update_required": "CPA 버전을 업데이트하거나 업데이트를 확인하세요",
+    "quota_read_failed": "프록시를 통해 할당량을 읽을 수 없습니다.",
     "quota_check_credential": "자격 증명 상태를 확인하세요",
     "copy": "복사",
     "expand": "펼치기",
@@ -570,6 +572,8 @@
     "plan_ultra_lite": "Ultra Lite"
   },
   "antigravity_quota": {
+    "verification_required": "Antigravity를 사용하려면 Google 계정을 인증해야 합니다.",
+    "request_failed": "프록시를 통해 Antigravity 할당량을 읽을 수 없습니다.",
     "title": "Antigravity 할당량",
     "empty_title": "Antigravity 인증 파일 없음",
     "empty_desc": "남은 할당량을 확인하려면 Antigravity 자격 증명을 업로드하세요.",
@@ -747,6 +751,8 @@
     "empty_desc": "Devin 자격 증명 파일을 업로드하거나 백엔드 CLI로 로그인하여 할당량을 조회하세요."
   },
   "copilot_quota": {
+    "chat_disabled": "GitHub가 이 계정의 Copilot Chat을 비활성화했습니다.",
+    "seat_unavailable": "이 계정은 Copilot 요청을 처리할 수 없습니다.",
     "title": "GitHub Copilot 할당량",
     "empty_title": "GitHub Copilot 자격 증명 없음",
     "empty_desc": "GitHub Copilot OAuth로 로그인하거나 GitHub Copilot 자격 증명 파일을 업로드하여 할당량을 조회하세요.",

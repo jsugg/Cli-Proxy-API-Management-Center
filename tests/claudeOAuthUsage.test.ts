@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -19,7 +19,6 @@ import {
 } from '@/stores/useQuotaStore';
 import {
   CLAUDE_PROFILE_URL,
-  CLAUDE_USAGE_URL,
   formatQuotaResetTime,
   getStatusFromError,
 } from '@/utils/quota';
@@ -167,7 +166,7 @@ describe('Claude OAuth usage API normalization', () => {
       body: JSON.stringify(body),
     });
     try {
-      const request = { authIndex: file.authIndex, method: 'GET', url: CLAUDE_USAGE_URL };
+      const request = { authIndex: file.authIndex, method: 'GET', url: CLAUDE_PROFILE_URL };
       const response = await apiCallApi.request(request);
       expect(post).toHaveBeenCalledWith('/requests/api-call', request, undefined);
       expect(response).toEqual(result(429, body));
@@ -179,30 +178,37 @@ describe('Claude OAuth usage API normalization', () => {
 });
 
 describe('Claude quota usage reads', () => {
-  const originalRequest = apiCallApi.request;
-  afterEach(() => {
-    apiCallApi.request = originalRequest;
+  const profile = { account: { has_claude_max: true } };
+  const quotaResponse = (body: unknown) => ({
+    provider: 'claude',
+    auth_index: file.authIndex,
+    observed_at: observedAt,
+    quota: body,
   });
+  const profileResponse = { status_code: 200, header: {}, body: JSON.stringify(profile) };
+  const mockHub = (body: unknown = fixture) => {
+    spyOn(apiClient, 'captureConnection').mockReturnValue(apiClient);
+    return spyOn(apiClient, 'post').mockImplementation(async (path) =>
+      path === '/credentials/quota' ? quotaResponse(body) : profileResponse
+    );
+  };
 
-  test('uses existing quota reads and separates dollar balances from plan windows', async () => {
-    const requests: Parameters<typeof apiCallApi.request>[0][] = [];
-    apiCallApi.request = async (request) => {
-      requests.push(request);
-      return request.url === CLAUDE_USAGE_URL
-        ? result(200, fixture)
-        : result(200, { account: { has_claude_max: true } });
-    };
+  afterEach(() => mock.restore());
+
+  test('reads hub quota and separates dollar balances from plan windows', async () => {
+    const post = mockHub();
     const data = await CLAUDE_CONFIG.fetchQuota(file, translations.t);
-    expect(requests.map((request) => request.url)).toEqual([CLAUDE_USAGE_URL, CLAUDE_PROFILE_URL]);
-    expect(requests[0]).toMatchObject({
-      method: 'GET',
-      authIndex: file.authIndex,
-      header: {
-        Authorization: 'Bearer $TOKEN$',
-        Accept: 'application/json',
-        'anthropic-beta': 'oauth-2025-04-20',
-      },
-    });
+    expect(post).toHaveBeenCalledWith('/credentials/quota', { auth_index: file.authIndex });
+    expect(post).toHaveBeenCalledWith(
+      '/requests/api-call',
+      expect.objectContaining({
+        method: 'GET',
+        authIndex: file.authIndex,
+        url: CLAUDE_PROFILE_URL,
+        header: expect.objectContaining({ Authorization: 'Bearer $TOKEN$' }),
+      }),
+      undefined
+    );
     expect(data.windows.map((window) => window.id)).toEqual([
       'five-hour',
       'seven-day',
@@ -211,7 +217,7 @@ describe('Claude quota usage reads', () => {
     expect(data.dollarWindows).toEqual(snapshot.dollarWindows);
     expect(data.extraUsage?.usedCredits).toBe(1250);
     expect(data.planType).toBe('plan_max');
-    expect(Number.isFinite(Date.parse(data.observedAt))).toBe(true);
+    expect(data.observedAt).toBe(observedAt);
     expect(CLAUDE_CONFIG.buildSuccessState(data)).toMatchObject({
       status: 'success',
       stale: false,
@@ -219,8 +225,7 @@ describe('Claude quota usage reads', () => {
   });
 
   test('keeps dollar-balance recovery after the fixture plan windows have expired', async () => {
-    apiCallApi.request = async (request) =>
-      request.url === CLAUDE_USAGE_URL ? result(200, fixture) : result(200, null);
+    mockHub();
     const state = CLAUDE_CONFIG.buildSuccessState(
       await CLAUDE_CONFIG.fetchQuota(file, translations.t)
     );
@@ -231,11 +236,16 @@ describe('Claude quota usage reads', () => {
   });
 
   test('rejects every upstream failure even when its body contains usage values', async () => {
-    for (const status of [0, 199, 302, 401, 403, 429, 500]) {
-      apiCallApi.request = async (request) =>
-        request.url === CLAUDE_USAGE_URL
-          ? result(status, fixture)
-          : result(200, { account: { has_claude_max: true } });
+    const post = mockHub();
+    for (const status of [401, 403, 429, 500]) {
+      post.mockImplementation(async (path) => {
+        if (path !== '/credentials/quota') return profileResponse;
+        throw Object.assign(new Error('provider detail'), {
+          status: 502,
+          apiCode: 'quota_read_failed',
+          data: { upstream_status: status },
+        });
+      });
       try {
         await CLAUDE_CONFIG.fetchQuota(file, translations.t);
         throw new Error('A failed read must not reach the success notification path');
@@ -246,21 +256,22 @@ describe('Claude quota usage reads', () => {
   });
 
   test('does not fabricate a snapshot when a read fails without cached data', async () => {
-    apiCallApi.request = async () => result(401, { error: 'usage unavailable' });
+    const post = mockHub();
+    post.mockRejectedValue(new Error('raw upstream detail'));
     await expect(CLAUDE_CONFIG.fetchQuota(file, translations.t)).rejects.toThrow(
-      '401 usage unavailable'
+      translations.t('common.quota_read_failed')
     );
   });
 
   test('preserves legacy Fable-only payloads and partial credit pools', async () => {
+    const post = mockHub();
     for (const window of [
       { utilization: 41, resets_at: fixture.seven_day.resets_at },
       { utilization: 5, remaining_dollars: 95, resets_at: fixture.seven_day.resets_at },
     ]) {
-      apiCallApi.request = async (request) =>
-        request.url === CLAUDE_USAGE_URL
-          ? result(200, { iguana_necktie: window })
-          : result(503, null);
+      post.mockImplementation(async (path) =>
+        path === '/credentials/quota' ? quotaResponse({ iguana_necktie: window }) : profileResponse
+      );
       const data = await CLAUDE_CONFIG.fetchQuota(file, translations.t);
       expect(data.windows).toHaveLength(1);
       expect(data.windows[0].id).toBe(
@@ -271,8 +282,11 @@ describe('Claude quota usage reads', () => {
   });
 
   test('rejects malformed successful responses rather than erasing the last-good values', async () => {
+    const post = mockHub();
     for (const body of [null, '', 'not-json', [], { error: 'no usage' }]) {
-      apiCallApi.request = async () => result(200, body);
+      post.mockImplementation(async (path) =>
+        path === '/credentials/quota' ? quotaResponse(body) : profileResponse
+      );
       await expect(CLAUDE_CONFIG.fetchQuota(file, translations.t)).rejects.toThrow(
         translations.t('claude_quota.empty_windows')
       );
@@ -283,22 +297,17 @@ describe('Claude quota usage reads', () => {
     'retains frontend last-good values after a rejected %s read and replaces them on recovery',
     async (failure) => {
       let failing = false;
-      const post = spyOn(apiClient, 'post').mockImplementation(async (_path, request) => {
-        const usage = (request as { url: string }).url === CLAUDE_USAGE_URL;
-        if (usage && failing && failure === 'management') {
-          throw Object.assign(new Error('request failed'), { status: 502 });
+      const post = mockHub().mockImplementation(async (path) => {
+        if (path !== '/credentials/quota') return profileResponse;
+        if (failing) {
+          throw Object.assign(new Error('request failed'), {
+            status: 502,
+            ...(failure === 'upstream'
+              ? { apiCode: 'quota_read_failed', data: { upstream_status: 429 } }
+              : {}),
+          });
         }
-        return {
-          status_code: usage && failing ? 429 : 200,
-          header: {},
-          body: JSON.stringify(
-            !usage
-              ? { account: { has_claude_max: true } }
-              : failing
-                ? { error: { message: 'usage unavailable' } }
-                : fixture
-          ),
-        };
+        return quotaResponse(fixture);
       });
       const store = useQuotaStore.getState();
       const key = getQuotaCacheKey(file);
@@ -347,16 +356,8 @@ describe('Claude quota usage reads', () => {
     }
   );
 
-  test('stores raw API-call data once for cards, page counters, recovery sorting, and timeline', async () => {
-    const post = spyOn(apiClient, 'post').mockImplementation(async (_path, request) => ({
-      status_code: 200,
-      header: {},
-      body: JSON.stringify(
-        (request as { url: string }).url === CLAUDE_USAGE_URL
-          ? fixture
-          : { account: { has_claude_max: true } }
-      ),
-    }));
+  test('stores the hub observation once for cards, recovery sorting, and timeline', async () => {
+    const post = mockHub();
     const store = useQuotaStore.getState();
     store.clearQuotaCache();
     try {

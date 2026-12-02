@@ -91,6 +91,7 @@
     "overview_flat": "Без изменений за период"
   },
   "quota_pool": {
+    "unavailable_count": "Недоступно: {{count}}",
     "title": "Оставшаяся квота по провайдерам",
     "accounts": "Активных учётных данных: {{count}}",
     "unknown": "Неизвестно",
@@ -147,6 +148,7 @@
     "failure": "Сбой",
     "unknown_error": "Неизвестная ошибка",
     "quota_update_required": "Пожалуйста, обновите CPA или проверьте наличие обновлений",
+    "quota_read_failed": "Не удалось узнать квоту через прокси.",
     "quota_check_credential": "Пожалуйста, проверьте статус учётных данных",
     "copy": "Копировать",
     "expand": "Развернуть",
@@ -572,6 +574,8 @@
     "plan_ultra_lite": "Ultra Lite"
   },
   "antigravity_quota": {
+    "verification_required": "Для использования Antigravity подтвердите аккаунт Google.",
+    "request_failed": "Не удалось узнать квоту Antigravity через прокси.",
     "title": "Квота Antigravity",
     "empty_title": "Файлы авторизации Antigravity отсутствуют",
     "empty_desc": "Загрузите учётные данные Antigravity, чтобы увидеть оставшуюся квоту.",
@@ -736,6 +740,8 @@
     "empty_desc": "Загрузите файл учётных данных Devin или войдите через CLI сервера для запроса квоты."
   },
   "copilot_quota": {
+    "chat_disabled": "GitHub отключил Copilot Chat для этого аккаунта.",
+    "seat_unavailable": "Этот аккаунт не может обрабатывать запросы Copilot.",
     "title": "Квота GitHub Copilot",
     "empty_title": "Нет учётных данных GitHub Copilot",
     "empty_desc": "Войдите через GitHub Copilot OAuth или загрузите файл учётных данных GitHub Copilot для запроса квоты.",

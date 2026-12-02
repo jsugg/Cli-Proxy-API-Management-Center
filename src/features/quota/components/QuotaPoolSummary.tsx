@@ -78,12 +78,15 @@ export function QuotaPoolSummary({ entries, quotaFor, now: fixedNow }: QuotaPool
           <article className={styles.card} key={pool.provider}>
             <header className={styles.heading}>
               <h2>{POOL_TITLES[pool.provider]}</h2>
-              <span>{t('quota_pool.accounts', { count: pool.total })}</span>
+              <span>
+                {t('quota_pool.accounts', { count: pool.total })}
+                {!!pool.unavailable &&
+                  ` · ${t('quota_pool.unavailable_count', { count: pool.unavailable })}`}
+              </span>
             </header>
             {pool.windows.map((window) => {
               const unlimited = window.unlimited ?? 0;
               const exhausted = window.exhausted ?? 0;
-              // One unlimited seat keeps the pool serving, whatever the limited seats have left.
               const anyUnlimited = unlimited > 0;
               const limitedKnown = window.known - unlimited;
               return (

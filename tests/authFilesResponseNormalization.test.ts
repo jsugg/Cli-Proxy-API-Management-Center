@@ -67,6 +67,23 @@ describe('auth-files response normalization', () => {
     expect(result.files[0]?.project_id).toBe(' my-proj ');
   });
 
+  test('normalizes Copilot chat entitlement without mistaking unknown for disabled', () => {
+    const result = normalizeAuthFilesResponse(
+      responseWithRawFiles([
+        { name: 'blocked.json', type: 'copilot', chat_enabled: false },
+        { name: 'unknown.json', type: 'copilot' },
+        { name: 'eligible.json', type: 'copilot', chat_enabled: true },
+      ])
+    );
+
+    const flags = Object.fromEntries(result.files.map((file) => [file.name, file.chatEnabled]));
+    expect(flags).toEqual({
+      'blocked.json': false,
+      'unknown.json': undefined,
+      'eligible.json': true,
+    });
+  });
+
   test('normalizes generic plugin quota capability fields', () => {
     const result = normalizeAuthFilesResponse(
       responseWithRawFiles([{ name: 'kiro-a.json', supports_quota: true, quota_provider: 'kiro' }])

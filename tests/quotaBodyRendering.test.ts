@@ -292,4 +292,33 @@ describe('ClaudeQuotaBody', () => {
     expect(markup).toContain('in 2h');
     expect(markup).toContain('in 4d');
   });
+
+  test("shows a scoped window's own remaining, not the weekly-capped value", () => {
+    const resetAtMs = now + 6 * DAY_MS;
+    const quota: ClaudeQuotaState = {
+      status: 'success',
+      windows: [
+        {
+          id: 'seven-day',
+          label: '7-day',
+          usedPercent: 36,
+          resetLabel: '12-14 10:00',
+          resetAtMs,
+          periodHours: 168,
+        },
+        {
+          id: 'seven-day-fable',
+          label: 'Fable',
+          usedPercent: 0,
+          resetLabel: '12-14 10:00',
+          resetAtMs,
+          periodHours: 168,
+        },
+      ],
+    };
+    const markup = renderToStaticMarkup(createElement(ClaudeQuotaBody, { quota, classes }));
+
+    expect(markup).toContain('64%');
+    expect(markup).toContain('100%');
+  });
 });

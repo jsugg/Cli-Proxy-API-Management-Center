@@ -3,7 +3,6 @@ import { copilotUnavailableReason } from './providers/copilot/data';
 import { getQuotaCacheKey } from '@/utils/quota/identity';
 import type { QuotaFileEntry } from './logic';
 import type { QuotaCardState } from './providers';
-import { effectiveClaudeUsedPercent } from './providers/claude/scopedWindows';
 
 export const QUOTA_POOL_MAX_AGE_MS = 15 * 60_000;
 
@@ -121,10 +120,7 @@ export function buildQuotaPools(
         const group = ensureWindow(window);
         if (accountGroups.has(group)) continue;
         accountGroups.add(group);
-        const used =
-          provider === 'claude'
-            ? effectiveClaudeUsedPercent(window, state.windows ?? [], now)
-            : window.usedPercent;
+        const used = window.usedPercent;
         const reset = window.resetAtMs;
         if (
           !fresh ||

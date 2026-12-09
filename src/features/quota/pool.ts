@@ -1,4 +1,13 @@
-import type { ClaudeQuotaState, CodexQuotaState, CopilotQuotaState } from '@/types';
+import type {
+  AntigravityQuotaState,
+  ClaudeQuotaState,
+  CodexQuotaState,
+  CopilotQuotaState,
+} from '@/types';
+import {
+  resolveAntigravityBucketLabelKey,
+  resolveAntigravityGroupLabelKey,
+} from './providers/antigravity/labels';
 import { copilotUnavailableReason } from './providers/copilot/data';
 import { getQuotaCacheKey } from '@/utils/quota/identity';
 import type { QuotaFileEntry } from './logic';
@@ -19,6 +28,8 @@ export interface QuotaPoolWindow {
   unlimited?: number;
   /** Known limited accounts with nothing left in the window. */
   exhausted?: number;
+  /** Known accounts whose window has room but whose weekly limit in the same group is spent. */
+  blocked?: number;
   /** Summed request counts across known limited accounts that report an entitlement. */
   used?: number;
   entitlement?: number;
@@ -27,7 +38,7 @@ export interface QuotaPoolWindow {
 }
 
 export interface QuotaPool {
-  provider: 'claude' | 'codex' | 'copilot';
+  provider: 'claude' | 'codex' | 'copilot' | 'antigravity';
   total: number;
   unavailable?: number;
   windows: QuotaPoolWindow[];
@@ -50,11 +61,13 @@ export function buildQuotaPools(
   now: number,
   rememberedWindows: QuotaPoolWindowMemory = {}
 ): QuotaPool[] {
-  return (['claude', 'codex', 'copilot'] as const).flatMap((provider) => {
+  return (['claude', 'codex', 'copilot', 'antigravity'] as const).flatMap((provider) => {
     const accounts = enabledAccounts(entries, provider);
     if (!accounts.length) return [];
     if (provider === 'copilot')
       return [buildCopilotPool(accounts, quotaFor, now, rememberedWindows.copilot)];
+    if (provider === 'antigravity')
+      return [buildAntigravityPool(accounts, quotaFor, now, rememberedWindows.antigravity)];
     const groups = new Map<string, QuotaPoolWindow>();
     const ensureWindow = (window: QuotaPoolWindowIdentity): QuotaPoolWindow => {
       const periodHours =
@@ -275,6 +288,110 @@ function buildCopilotPool(
   const order = Object.keys(COPILOT_POOL_WINDOWS);
   const windows = [...groups.values()].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
   return { provider: 'copilot', total: accounts.length, unavailable, windows };
+}
+
+const ANTIGRAVITY_DEFAULT_WINDOWS: readonly QuotaPoolWindowIdentity[] = [
+  ['gemini-models', 'group_gemini_models', 5],
+  ['gemini-models', 'group_gemini_models', 168],
+  ['claude-and-gpt-models', 'group_claude_gpt_models', 5],
+  ['claude-and-gpt-models', 'group_claude_gpt_models', 168],
+].map(([group, key, hours]) => ({
+  id: `${group}:${hours === 5 ? '5h' : 'weekly'}`,
+  label: '',
+  labelKey: `antigravity_quota.${key}`,
+  periodHours: hours as number,
+}));
+
+/**
+ * Antigravity reports a remaining fraction per model group and window. A full
+ * window may carry no reset time (its timer has not started), which still counts
+ * as an observation. Raw provider values are pooled; a 5-hour window whose weekly
+ * limit in the same group is spent is counted as blocked, not lowered.
+ */
+function buildAntigravityPool(
+  accounts: readonly QuotaFileEntry[],
+  quotaFor: (entry: QuotaFileEntry) => QuotaCardState | undefined,
+  now: number,
+  remembered: readonly QuotaPoolWindowIdentity[] | undefined
+): QuotaPool {
+  const groups = new Map<string, QuotaPoolWindow>();
+  const ensureWindow = (window: QuotaPoolWindowIdentity): QuotaPoolWindow => {
+    let group = groups.get(window.id);
+    if (!group) {
+      group = {
+        id: window.id,
+        label: window.label,
+        labelKey: window.labelKey,
+        labelParams: window.labelParams,
+        periodHours: window.periodHours ?? null,
+        ...(window.periodKey ? { periodKey: window.periodKey } : {}),
+        known: 0,
+        exhausted: 0,
+        blocked: 0,
+        remainingPercent: null,
+        nextResetAtMs: null,
+      };
+      groups.set(window.id, group);
+    }
+    return group;
+  };
+  const states = accounts.map((entry) => quotaFor(entry) as AntigravityQuotaState | undefined);
+  const loaded = states.filter(
+    (state): state is AntigravityQuotaState =>
+      state?.status === 'success' && Boolean(state.groups?.length)
+  );
+  if (!loaded.length) {
+    (states.some((state) => state?.status === 'loading') && remembered
+      ? remembered
+      : ANTIGRAVITY_DEFAULT_WINDOWS
+    ).forEach(ensureWindow);
+  }
+  for (const state of loaded) {
+    const fresh = isFreshObservation(state.observedAt, now);
+    for (const quotaGroup of state.groups) {
+      const groupKey = resolveAntigravityGroupLabelKey(quotaGroup.label);
+      const weeklySpent = quotaGroup.buckets.some(
+        (bucket) =>
+          resolveAntigravityBucketLabelKey(bucket.label, bucket.window) === 'weekly_limit' &&
+          bucket.remainingFraction <= 0
+      );
+      for (const bucket of quotaGroup.buckets) {
+        const bucketKey = resolveAntigravityBucketLabelKey(bucket.label, bucket.window);
+        const periodHours =
+          typeof bucket.periodHours === 'number' && bucket.periodHours > 0
+            ? bucket.periodHours
+            : null;
+        const group = ensureWindow({
+          id: `${quotaGroup.id}:${bucket.window ?? bucket.id}`,
+          label: quotaGroup.label,
+          labelKey: groupKey ? `antigravity_quota.${groupKey}` : undefined,
+          periodHours,
+          ...(periodHours === null && bucketKey
+            ? { periodKey: `antigravity_quota.${bucketKey}` }
+            : {}),
+        });
+        const fraction = bucket.remainingFraction;
+        const reset = bucket.resetAtMs;
+        const resetKnown = typeof reset === 'number' && Number.isFinite(reset);
+        if (
+          !fresh ||
+          !Number.isFinite(fraction) ||
+          fraction < 0 ||
+          fraction > 1 ||
+          (resetKnown && reset <= now)
+        )
+          continue;
+        group.remainingPercent =
+          ((group.remainingPercent ?? 0) * group.known + 100 * fraction) / (group.known + 1);
+        group.known += 1;
+        if (fraction <= 0) group.exhausted = (group.exhausted ?? 0) + 1;
+        else if (weeklySpent && bucketKey !== 'weekly_limit')
+          group.blocked = (group.blocked ?? 0) + 1;
+        if (resetKnown) group.nextResetAtMs = Math.min(group.nextResetAtMs ?? reset, reset);
+      }
+    }
+  }
+  return { provider: 'antigravity', total: accounts.length, windows: [...groups.values()] };
 }
 
 export { maskQuotaIdentity } from '@/utils/quota/identity';

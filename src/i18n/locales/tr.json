@@ -107,6 +107,7 @@
     "unlimited": "Sınırsız",
     "unlimited_count": "{{count}} sınırsız",
     "exhausted_count": "{{count}} tükendi",
+    "blocked_count": "{{count}} haftalık limit nedeniyle engelli",
     "used_of": "{{used}}/{{entitlement}} kullanıldı"
   },
   "common": {

@@ -107,6 +107,7 @@
     "unlimited": "Unlimited",
     "unlimited_count": "{{count}} unlimited",
     "exhausted_count": "{{count}} exhausted",
+    "blocked_count": "{{count}} blocked by weekly limit",
     "used_of": "{{used}}/{{entitlement}} used"
   },
   "common": {

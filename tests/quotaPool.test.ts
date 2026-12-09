@@ -3,7 +3,8 @@ import { buildQuotaPools, maskQuotaIdentity } from '../src/features/quota/pool';
 import type { TFunction } from 'i18next';
 import { buildClaudeQuotaWindows } from '../src/features/quota/providers/claude/data';
 import { buildCodexQuotaWindows } from '../src/features/quota/providers/codex/data';
-import type { ClaudeQuotaState } from '../src/types';
+import type { AntigravityQuotaState, ClaudeQuotaState } from '../src/types';
+import { buildAntigravityQuotaGroups } from '../src/utils/quota/builders';
 
 const now = Date.parse('2026-11-16T12:00:00Z');
 const entry = (name: string) => ({ type: 'claude' as const, file: { name, type: 'claude' } });
@@ -380,5 +381,112 @@ describe('quota identity masking', () => {
 
     const [empty] = buildQuotaPools([copilot('new')], () => undefined, now);
     expect(empty.windows.map((w) => [w.id, w.known])).toEqual([['premium_interactions', 0]]);
+  });
+});
+
+describe('antigravity pool summary', () => {
+  const antigravity = (name: string, disabled = false) => ({
+    type: 'antigravity' as const,
+    file: { name, type: 'antigravity', disabled },
+  });
+  const geminiWeeklyReset = now + 3 * 24 * 60 * 60_000;
+  const reading = (
+    geminiWeekly: number,
+    geminiFiveHour: number,
+    thirdPartyWeekly: number,
+    observedAt = new Date(now).toISOString()
+  ): AntigravityQuotaState => ({
+    status: 'success',
+    observedAt,
+    groups: buildAntigravityQuotaGroups({
+      groups: [
+        {
+          displayName: 'Gemini Models',
+          buckets: [
+            {
+              bucketId: 'gemini-weekly',
+              displayName: 'Weekly Limit Remaining',
+              window: 'weekly',
+              remainingFraction: geminiWeekly,
+              resetTime: new Date(geminiWeeklyReset + geminiWeekly * 60_000).toISOString(),
+            },
+            {
+              bucketId: 'gemini-5h',
+              displayName: 'Five Hour Limit Remaining',
+              window: '5h',
+              remainingFraction: geminiFiveHour,
+              resetTime: new Date(now + 5 * 60 * 60_000).toISOString(),
+            },
+          ],
+        },
+        {
+          displayName: 'Claude and GPT models',
+          buckets: [
+            {
+              bucketId: '3p-weekly',
+              displayName: 'Weekly Limit Remaining',
+              window: 'weekly',
+              remainingFraction: thirdPartyWeekly,
+            },
+            {
+              bucketId: '3p-5h',
+              displayName: 'Five Hour Limit Remaining',
+              window: '5h',
+              remainingFraction: 1,
+            },
+          ],
+        },
+      ],
+    }),
+  });
+
+  test('pools raw remaining per group and window, counting spent and blocked seats', () => {
+    const states: Record<string, AntigravityQuotaState> = {
+      ultra: reading(0, 1, 1),
+      pro: reading(0, 1, 1),
+      lite: reading(0.9, 0.5, 1),
+      old: reading(1, 1, 1, new Date(now - 60 * 60_000).toISOString()),
+    };
+    const entries = [
+      antigravity('ultra'),
+      antigravity('pro'),
+      antigravity('lite'),
+      antigravity('old'),
+      antigravity('off', true),
+    ];
+    const [pool] = buildQuotaPools(entries, (item) => states[item.file.name], now);
+    expect(pool.provider).toBe('antigravity');
+    expect(pool.total).toBe(4);
+    expect(pool.windows.map((w) => [w.id, w.labelKey, w.periodHours])).toEqual([
+      ['gemini-models:5h', 'antigravity_quota.group_gemini_models', 5],
+      ['gemini-models:weekly', 'antigravity_quota.group_gemini_models', 168],
+      ['claude-and-gpt-models:5h', 'antigravity_quota.group_claude_gpt_models', 5],
+      ['claude-and-gpt-models:weekly', 'antigravity_quota.group_claude_gpt_models', 168],
+    ]);
+    const [geminiFiveHour, geminiWeekly, thirdPartyFiveHour, thirdPartyWeekly] = pool.windows;
+    // Two of three fresh seats spent their weekly Gemini limit: 30% pooled, next reset when theirs renews.
+    expect(geminiWeekly).toMatchObject({ known: 3, exhausted: 2, blocked: 0 });
+    expect(geminiWeekly.remainingPercent).toBeCloseTo(30);
+    expect(geminiWeekly.nextResetAtMs).toBe(geminiWeeklyReset);
+    // 5-hour stays raw; the seats it cannot serve are counted, not subtracted.
+    expect(geminiFiveHour).toMatchObject({ known: 3, exhausted: 0, blocked: 2 });
+    expect(geminiFiveHour.remainingPercent).toBeCloseTo(250 / 3);
+    // Full windows without a running timer still count as observed.
+    expect(thirdPartyWeekly).toMatchObject({
+      known: 3,
+      remainingPercent: 100,
+      nextResetAtMs: null,
+    });
+    expect(thirdPartyFiveHour).toMatchObject({ known: 3, remainingPercent: 100 });
+  });
+
+  test('shows the usual unknown rows before the first reading', () => {
+    const [pool] = buildQuotaPools([antigravity('new')], () => undefined, now);
+    expect(pool.windows.map((w) => [w.id, w.known, w.remainingPercent])).toEqual([
+      ['gemini-models:5h', 0, null],
+      ['gemini-models:weekly', 0, null],
+      ['claude-and-gpt-models:5h', 0, null],
+      ['claude-and-gpt-models:weekly', 0, null],
+    ]);
   });
 });

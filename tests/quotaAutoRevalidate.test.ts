@@ -58,7 +58,7 @@ describe('quota auto revalidation', () => {
         entry('xai', 'xai'),
         entry('off', 'claude', true),
       ])
-    ).toEqual(['codex', 'copilot']);
+    ).toEqual(['codex', 'copilot', 'antigravity']);
   });
 
   test('one attempt per credential per interval across visits, whatever the outcome', () => {

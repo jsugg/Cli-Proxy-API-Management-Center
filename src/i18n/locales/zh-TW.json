@@ -106,6 +106,7 @@
     "unlimited": "無限制",
     "unlimited_count": "{{count}} 個無限制",
     "exhausted_count": "{{count}} 個已用盡",
+    "blocked_count": "{{count}} 個受每週限額限制",
     "used_of": "已用 {{used}}/{{entitlement}}"
   },
   "common": {

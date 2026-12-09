@@ -136,9 +136,9 @@
     height: 36px;
     border-color: transparent;
     border-radius: 10px;
-    background: transparent;
+    background: var(--bg-secondary);
     box-shadow: none;
-    color: var(--text-secondary);
+    color: var(--text-primary);
 
     &:focus-visible,
     &[aria-expanded='true'] {

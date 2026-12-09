@@ -98,7 +98,7 @@
 }
 
 .quotaResetRelativeSoon {
-  color: var(--warning-text);
+  color: color-mix(in srgb, var(--viz-success) 62%, var(--text-primary));
   font-weight: 600;
 }
 
@@ -128,6 +128,11 @@
   border-radius: $radius-full;
   background: color-mix(in srgb, var(--text-primary) 8%, transparent);
   overflow: hidden;
+}
+
+/* An exhausted limit tints the whole track so 0% never looks like missing data. */
+.quotaBar[data-empty] {
+  background: color-mix(in srgb, var(--viz-failure) 28%, transparent);
 }
 
 .quotaBarFill {

@@ -143,11 +143,11 @@
   opacity: 0.75;
 }
 .gap {
-  fill: var(--danger-color, var(--text-secondary));
-  opacity: 0.14;
+  fill: var(--text-secondary);
+  opacity: 0.08;
 }
 .change {
-  stroke: var(--warning-color, var(--text-secondary));
+  stroke: var(--text-secondary);
   stroke-width: 1.5;
   stroke-dasharray: 3 3;
 }
@@ -174,11 +174,11 @@
     border-top-style: dashed;
   }
   span:nth-child(3)::before {
-    border-top: 5px solid var(--danger-color, var(--text-secondary));
-    opacity: 0.4;
+    border-top: 5px solid var(--text-secondary);
+    opacity: 0.25;
   }
   span:nth-child(4)::before {
-    border-color: var(--warning-color, var(--text-secondary));
+    border-color: var(--text-secondary);
     border-top-style: dotted;
   }
 }
@@ -187,6 +187,13 @@
   font-size: 12px;
   summary {
     cursor: pointer;
+    padding: 6px 0;
+  }
+}
+
+@media (pointer: coarse) {
+  .details summary {
+    padding: 12px 0;
   }
 }
 .tableScroll {

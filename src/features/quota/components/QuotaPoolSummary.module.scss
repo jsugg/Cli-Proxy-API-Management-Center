@@ -145,7 +145,7 @@
 }
 
 .countWarn {
-  color: var(--warning-text);
+  color: color-mix(in srgb, var(--quota-medium-color) 50%, var(--text-primary));
 }
 
 .limit {

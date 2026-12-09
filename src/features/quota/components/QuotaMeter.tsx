@@ -36,7 +36,7 @@ export function QuotaMeter({ percent, classes, index }: QuotaMeterProps) {
   }
 
   return (
-    <div className={classes.quotaBar}>
+    <div className={classes.quotaBar} data-empty={normalized === 0 ? '' : undefined}>
       <div className={`${classes.quotaBarFill} ${fillClass}`} style={style} />
     </div>
   );

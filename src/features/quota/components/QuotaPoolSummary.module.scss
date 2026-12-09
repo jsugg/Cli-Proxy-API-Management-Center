@@ -122,26 +122,29 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
   background: color-mix(in srgb, var(--bg-tertiary) 70%, transparent);
 
   img {
-    width: 15px;
-    height: 15px;
+    width: 18px;
+    height: 18px;
     object-fit: contain;
     display: block;
   }
 }
 
-.count {
-  margin-left: auto;
+.cardTitle {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
+}
+
+.count {
   font-size: 12px;
+  line-height: 1.35;
   color: var(--text-secondary);
-  text-align: right;
-  overflow-wrap: anywhere;
 }
 
 .countWarn {
@@ -241,6 +244,22 @@ strong.unknown {
 
 .toneLow {
   background: var(--viz-failure);
+}
+
+/* Thin evidence: the figure stays, but it no longer looks as certain as a full reading. */
+.limit[data-thin] {
+  .limitHead strong {
+    color: var(--text-secondary);
+    font-weight: 550;
+  }
+
+  .track span {
+    opacity: 0.45;
+  }
+
+  .meta > span:first-child {
+    color: color-mix(in srgb, var(--quota-medium-color) 50%, var(--text-primary));
+  }
 }
 
 .meta {

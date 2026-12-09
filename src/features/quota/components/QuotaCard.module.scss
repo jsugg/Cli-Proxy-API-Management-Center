@@ -106,7 +106,7 @@
   border: 1px solid transparent;
   border-radius: 8px;
   background: none;
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
   cursor: pointer;
   transition:
     color var(--dur-hover, 200ms) var(--ease-out-strong, ease-out),
@@ -355,12 +355,10 @@
   }
 }
 
-@include mobile {
-  .actionRow {
-    gap: 8px;
-  }
+/* Freshness gets its own line; actions share the row evenly instead of wrapping ragged. */
+.actionRow {
+  gap: 8px;
 
-  /* Freshness gets its own line; actions share the row evenly instead of wrapping ragged. */
   .freshness {
     flex: 1 0 100%;
   }

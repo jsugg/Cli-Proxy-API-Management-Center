@@ -49,6 +49,14 @@
   }
 }
 
+/* Extra usage is spend beyond the plan: on this page it follows the limit meters, set apart. */
+.quotaRow:has(.claudeExtraUsageTitle) {
+  order: 1;
+  margin-top: 2px;
+  padding-top: 10px;
+  border-top: 1px dashed color-mix(in srgb, var(--border-color) 80%, transparent);
+}
+
 .claudeExtraUsageStatus {
   display: inline-flex;
   align-items: center;
@@ -76,6 +84,7 @@
 
 /* 百分比穿墨色而非填充色 —— 文字不承担状态编码，颜色留给水位条 */
 .quotaPercent {
+  font-size: 13px;
   font-weight: 650;
   color: var(--text-primary);
 }
@@ -199,17 +208,27 @@
 }
 
 @include mobile {
+  /* Label and figures share a line; long labels wrap and push the figures under them. */
   .quotaRowHeader {
-    flex-direction: column;
-    align-items: flex-start;
+    flex-wrap: wrap;
+    row-gap: 2px;
   }
 
   .quotaModel {
-    width: 100%;
+    flex: 1 1 auto;
     white-space: normal;
     overflow: visible;
     text-overflow: clip;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+  }
+
+  .quotaMeta {
+    margin-left: auto;
+  }
+
+  /* With a countdown present, the absolute instant is redundant on a phone (it stays in the title). */
+  .quotaReset:has(+ .quotaResetRelative) {
+    display: none;
   }
 }
 
@@ -258,10 +277,22 @@
   }
 }
 
-/* Plan labels sit on the card surface; keep them legible without touching the badge recipe. */
+/* Plan labels and the reset-bank hint sit on the card surface; keep them legible without
+ * touching the badge recipe below. */
 .codexPlan .codexPlanLabel,
-.codexResetCreditRow .codexResetCreditLabel {
+.codexResetCredits .codexResetCreditLabel {
   color: var(--text-secondary);
+}
+
+.codexResetCredits > .codexResetCreditLabel {
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+@media (pointer: coarse) {
+  .codexResetCreditRow .codexResetCreditAction {
+    min-height: 44px;
+  }
 }
 
 /* ============================================================

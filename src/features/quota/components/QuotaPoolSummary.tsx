@@ -63,11 +63,21 @@ export function QuotaPoolSummary({ entries, quotaFor, now: fixedNow }: QuotaPool
       ),
     [entries, quotaFor, now, remembered, session]
   );
+  // A provider is still being checked while any of its reads is in flight, or while reads are
+  // running elsewhere and none of its own has started (the automatic reader works in batches).
   const checking = useMemo(() => {
     const providers = new Set<QuotaPool['provider']>();
-    for (const entry of entries) {
-      if (entry.file.disabled || quotaFor(entry)?.status !== 'loading') continue;
-      providers.add(entry.type as QuotaPool['provider']);
+    const active = entries.filter((entry) => !entry.file.disabled);
+    const anyLoading = active.some((entry) => quotaFor(entry)?.status === 'loading');
+    if (!anyLoading) return providers;
+    const byProvider = new Map<string, (QuotaCardState | undefined)[]>();
+    for (const entry of active) {
+      byProvider.set(entry.type, [...(byProvider.get(entry.type) ?? []), quotaFor(entry)]);
+    }
+    for (const [provider, states] of byProvider) {
+      const loading = states.some((state) => state?.status === 'loading');
+      const untouched = states.every((state) => !state || state.status === 'idle');
+      if (loading || untouched) providers.add(provider as QuotaPool['provider']);
     }
     return providers;
   }, [entries, quotaFor]);
@@ -129,15 +139,17 @@ export function QuotaPoolSummary({ entries, quotaFor, now: fixedNow }: QuotaPool
                 >
                   {iconSrc && <img src={iconSrc} alt="" />}
                 </span>
-                <h3>{POOL_TITLES[pool.provider]}</h3>
-                <span className={styles.count}>
-                  {t('quota_pool.accounts', { count: pool.total })}
-                  {!!pool.unavailable && (
-                    <span className={styles.countWarn}>
-                      {` · ${t('quota_pool.unavailable_count', { count: pool.unavailable })}`}
-                    </span>
-                  )}
-                </span>
+                <div className={styles.cardTitle}>
+                  <h3>{POOL_TITLES[pool.provider]}</h3>
+                  <span className={styles.count}>
+                    {t('quota_pool.accounts', { count: pool.total })}
+                    {!!pool.unavailable && (
+                      <span className={styles.countWarn}>
+                        {` · ${t('quota_pool.unavailable_count', { count: pool.unavailable })}`}
+                      </span>
+                    )}
+                  </span>
+                </div>
               </header>
               {pool.windows.map((window) => {
                 const unlimited = window.unlimited ?? 0;
@@ -148,11 +160,14 @@ export function QuotaPoolSummary({ entries, quotaFor, now: fixedNow }: QuotaPool
                 const percent = anyUnlimited ? 100 : window.remainingPercent;
                 const showPeriod = !(window.labelKey && PERIOD_NAMED_LABEL.test(window.labelKey));
                 const pending = percent === null && poolChecking;
+                // Fewer than half the accounts reported: show the figure, but muted.
+                const thin = percent !== null && !anyUnlimited && window.known * 2 < pool.total;
                 return (
                   <div
                     className={styles.limit}
                     key={JSON.stringify([window.id, window.periodHours])}
                     data-pool-window={window.id}
+                    data-thin={thin ? '' : undefined}
                   >
                     <div className={styles.limitHead}>
                       <span className={styles.limitLabel}>
@@ -177,11 +192,7 @@ export function QuotaPoolSummary({ entries, quotaFor, now: fixedNow }: QuotaPool
                             ? t('quota_pool.unlimited')
                             : window.remainingPercent === null
                               ? t('quota_pool.unknown')
-                              : pool.provider === 'copilot'
-                                ? t('copilot_quota.remaining', {
-                                    percent: Math.round(window.remainingPercent),
-                                  })
-                                : `${Math.round(window.remainingPercent)}%`}
+                              : `${Math.round(window.remainingPercent)}%`}
                         </strong>
                       )}
                     </div>
@@ -214,11 +225,17 @@ export function QuotaPoolSummary({ entries, quotaFor, now: fixedNow }: QuotaPool
                           })}`}
                       </span>
                       <span className={styles.reset}>
-                        {window.nextResetAtMs === null
-                          ? t('quota_pool.reset_unknown')
-                          : t('quota_pool.next_reset', {
-                              time: formatRelativeInstant(window.nextResetAtMs, now, i18n.language),
-                            })}
+                        {pending
+                          ? null
+                          : window.nextResetAtMs === null
+                            ? t('quota_pool.reset_unknown')
+                            : t('quota_pool.next_reset', {
+                                time: formatRelativeInstant(
+                                  window.nextResetAtMs,
+                                  now,
+                                  i18n.language
+                                ),
+                              })}
                       </span>
                     </div>
                   </div>

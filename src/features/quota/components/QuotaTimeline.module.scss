@@ -378,6 +378,10 @@ $lane-width: 210px;
   background: color-mix(in srgb, var(--text-tertiary, #888) 12%, transparent);
 }
 
+.swatchUsed {
+  background: color-mix(in srgb, var(--text-secondary) 45%, transparent);
+}
+
 .swatchCredit {
   width: 2px;
   height: 14px;
@@ -406,7 +410,7 @@ $lane-width: 210px;
 @media (pointer: coarse) {
   .nav button,
   .modes button {
-    min-height: 40px;
-    min-width: 40px;
+    min-height: 44px;
+    min-width: 44px;
   }
 }

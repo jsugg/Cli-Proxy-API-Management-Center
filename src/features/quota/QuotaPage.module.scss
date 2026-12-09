@@ -52,7 +52,7 @@
   flex: 0 1 340px;
   min-width: 0;
   height: 36px;
-  border: 1px solid transparent;
+  border: 1px solid var(--border-color);
   border-radius: 10px;
   background: var(--bg-secondary);
   color: var(--text-secondary);
@@ -85,7 +85,7 @@
   appearance: none;
 
   &::placeholder {
-    color: var(--text-tertiary);
+    color: var(--text-secondary);
   }
 
   &::-webkit-search-cancel-button,
@@ -134,7 +134,7 @@
 
   button[aria-haspopup='listbox'] {
     height: 36px;
-    border-color: transparent;
+    border-color: var(--border-color);
     border-radius: 10px;
     background: var(--bg-secondary);
     box-shadow: none;
@@ -166,6 +166,13 @@
 
 .viewControls > button {
   white-space: nowrap;
+}
+
+/* The provider strip scrolls sideways on phones; fade its far edge so more tabs read as reachable. */
+@include mobile {
+  .tabsRow > :first-child {
+    mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+  }
 }
 
 /* Touch ergonomics for shared controls, scoped to this page. */
@@ -211,7 +218,7 @@
 
   .sort {
     flex: 1 1 0;
-    min-width: 0;
+    min-width: 96px;
 
     button[aria-haspopup='listbox'] {
       width: 100%;
@@ -259,7 +266,7 @@
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
   white-space: nowrap;
 }
 

@@ -262,7 +262,7 @@ test('limited Copilot seats pool request counts into a remaining percentage', as
     )
   );
   // (0 + 240) / (50,000 + 300), not the unweighted mean of 0% and 80%.
-  expect(markup).toContain('<strong>0% remaining</strong>');
+  expect(markup).toContain('<strong>0%</strong>');
   expect(markup).toContain('1 exhausted · 50,060/50,300 used');
 
   const balanced = premiumRow(
@@ -274,7 +274,7 @@ test('limited Copilot seats pool request counts into a remaining percentage', as
       Date.now()
     )
   );
-  expect(balanced).toContain('<strong>12% remaining</strong>');
+  expect(balanced).toContain('<strong>12%</strong>');
   expect(balanced).not.toContain('exhausted');
 });
 
@@ -301,7 +301,7 @@ test('Copilot excludes chat-disabled and runtime-unavailable seats from usable p
     Date.now()
   );
   expect(markup).toContain('3 unavailable');
-  expect(premiumRow(markup)).toContain('<strong>0% remaining</strong>');
+  expect(premiumRow(markup)).toContain('<strong>0%</strong>');
   expect(premiumRow(markup)).toContain('1/4 observed');
   expect(markup).not.toContain('Unlimited');
 });
@@ -342,7 +342,7 @@ test('antigravity summary names spent weekly seats and the 5-hour seats they blo
   expect(markup).toContain('30%');
   expect(markup).toContain('3/3 observed · 2 exhausted');
   expect(markup).toContain('3/3 observed · 2 blocked by weekly limit');
-  expect(markup).toContain('Next reset in 3d');
+  expect(markup).toContain('Resets in 3d');
 });
 
 test('labels that already name their window drop the redundant period suffix', async () => {

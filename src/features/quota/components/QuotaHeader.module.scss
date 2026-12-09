@@ -51,6 +51,13 @@
   }
 }
 
+.metaItem {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  white-space: nowrap;
+}
+
 .metaDot {
   color: var(--text-quaternary);
   user-select: none;
@@ -134,6 +141,17 @@
 }
 
 @include mobile {
+  /* One line on a 390px phone: the status reads as a single sentence. */
+  .meta {
+    gap: 4px 6px;
+    font-size: 12px;
+    letter-spacing: 0;
+  }
+
+  .metaItem {
+    gap: 6px;
+  }
+
   .header {
     align-items: stretch;
     flex-direction: column;

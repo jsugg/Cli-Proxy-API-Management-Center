@@ -323,6 +323,10 @@ export function QuotaTimeline({
             {t('quota_management.windows_legend_elapsed', { defaultValue: 'elapsed' })}
           </span>
           <span className={styles.legendItem}>
+            <span className={`${styles.swatch} ${styles.swatchUsed}`} />
+            {t('quota_management.windows_legend_used')}
+          </span>
+          <span className={styles.legendItem}>
             <span className={styles.swatchCredit} />
             {t('quota_management.windows_legend_reset_credit', {
               defaultValue: 'manual reset expiry',
@@ -457,7 +461,11 @@ function Lane({ lane, span, now, mode, cells, nowPercent, resolvedTheme }: LaneP
                 )}
                 {showLabel && (
                   <span className={styles.windowLabel}>
-                    {window.remaining !== null ? `${window.remaining}% · ` : ''}
+                    {window.remaining !== null
+                      ? `${t('quota_management.windows_label_left', {
+                          percent: Math.round(window.remaining),
+                        })} · `
+                      : ''}
                     {endText}
                   </span>
                 )}

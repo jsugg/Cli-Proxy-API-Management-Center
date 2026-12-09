@@ -1825,6 +1825,8 @@
     "windows_legend_upcoming": "예정",
     "windows_legend_elapsed": "경과됨",
     "windows_legend_reset_credit": "수동 초기화 만료",
+    "windows_legend_used": "사용한 양",
+    "windows_label_left": "{{percent}}% 남음",
     "soonest_row_hint": "이 자격 증명에서 가장 먼저 복구됨",
     "windows_reset_credit": "수동 초기화",
     "windows_credit_granted": "부여 일시",

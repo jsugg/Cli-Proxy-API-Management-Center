@@ -1825,6 +1825,8 @@
     "windows_legend_upcoming": "Yaklaşan",
     "windows_legend_elapsed": "Geçen",
     "windows_legend_reset_credit": "Elle Sıfırlama Bitişi",
+    "windows_legend_used": "kullanılan",
+    "windows_label_left": "%{{percent}} kaldı",
     "soonest_row_hint": "Bu Kimlik Bilgisinde İlk Toparlanan",
     "windows_reset_credit": "Elle Sıfırlama",
     "windows_credit_granted": "Verildi",

@@ -1750,6 +1750,8 @@
     "windows_legend_upcoming": "sắp tới",
     "windows_legend_elapsed": "đã trôi qua",
     "windows_legend_reset_credit": "hết hạn đặt lại thủ công",
+    "windows_legend_used": "đã dùng",
+    "windows_label_left": "còn {{percent}}%",
     "soonest_row_hint": "Khôi phục sớm nhất trên credential này",
     "windows_reset_credit": "Đặt lại thủ công",
     "windows_credit_granted": "Được cấp",

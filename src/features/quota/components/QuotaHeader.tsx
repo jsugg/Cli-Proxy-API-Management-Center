@@ -36,21 +36,24 @@ export function QuotaHeader(props: QuotaHeaderProps) {
           <span className={styles.metaTotal}>
             {t('quota_management.meta_credentials', { count: totalCount })}
           </span>
-          <span className={styles.metaDot} aria-hidden="true">
-            ·
-          </span>
-          <span className={loadedCount > 0 ? styles.metaLoaded : styles.metaMuted}>
-            {t('quota_management.meta_loaded', { count: displayLoadedCount })}
+          {/* Each separator travels with the item after it, so a wrap never strands a dot. */}
+          <span className={styles.metaItem}>
+            <span className={styles.metaDot} aria-hidden="true">
+              ·
+            </span>
+            <span className={loadedCount > 0 ? styles.metaLoaded : styles.metaMuted}>
+              {t('quota_management.meta_loaded', { count: displayLoadedCount })}
+            </span>
           </span>
           {attentionCount > 0 && (
-            <>
+            <span className={styles.metaItem}>
               <span className={styles.metaDot} aria-hidden="true">
                 ·
               </span>
               <span className={styles.metaAttention}>
                 {t('quota_management.meta_attention', { count: attentionCount })}
               </span>
-            </>
+            </span>
           )}
         </p>
       </div>

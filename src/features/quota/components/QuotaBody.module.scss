@@ -160,7 +160,7 @@
   }
 
   .quotaBarFillMedium {
-    background: color-mix(in srgb, var(--quota-medium-color) 78%, var(--text-primary));
+    background: color-mix(in srgb, var(--quota-medium-color) 70%, var(--text-primary));
   }
 }
 
@@ -251,8 +251,9 @@
     font-size: 12px;
   }
 
-  /* With a countdown present, the absolute instant is redundant on a phone (it stays in the title). */
-  .quotaReset:has(+ .quotaResetRelative) {
+  /* With a countdown beside it, the absolute reset instant is dropped on a phone. Only reset
+   * labels are matched; other notes share the classes. */
+  .quotaReset[data-reset-absolute]:has(+ .quotaResetRelative) {
     display: none;
   }
 }
@@ -315,8 +316,9 @@
   margin-right: 6px;
 }
 
-/* On this page the reset bank follows the limit meters, like Claude's extra usage. */
-.codexResetCredits {
+/* On this page the reset-credit bank follows the limit meters, like extra usage. Scoped to that
+ * provider: the grant details reuse the class and belong beside their status line. */
+:global([data-quota-provider='codex']) .codexResetCredits {
   order: 1;
 }
 

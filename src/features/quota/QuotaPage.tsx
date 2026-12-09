@@ -65,6 +65,7 @@ import { useQuotaActions } from './hooks/useQuotaActions';
 import { useQuotaBatchLoader } from './hooks/useQuotaBatchLoader';
 import { useQuotaAutoRevalidate } from './hooks/useQuotaAutoRevalidate';
 import { readQuotaUiState, writeQuotaUiState } from './uiState';
+import { attentionSettled, attentionSnapshot } from './attention';
 import styles from './QuotaPage.module.scss';
 
 const TAB_IDS: string[] = ['all', ...QUOTA_TAB_ORDER];
@@ -75,6 +76,8 @@ const SKELETON_CARD_COUNT = 6;
  * identity-aware display label. Keep the filename fallback stable for memoization.
  */
 const displayNameFor = (name: string) => name;
+
+const attentionKey = (entry: QuotaFileEntry) => `${entry.type}:${getQuotaCacheKey(entry.file)}`;
 
 export function QuotaPage() {
   const { t } = useTranslation();
@@ -91,7 +94,8 @@ export function QuotaPage() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   // Narrow the grid to accounts whose last read failed; set from the header's attention count.
-  const [attentionOnly, setAttentionOnly] = useState(false);
+  const [attentionKeys, setAttentionKeys] = useState<ReadonlySet<string> | null>(null);
+  const attentionOnly = attentionKeys !== null;
   const [showEmails, setShowEmails] = useState(false);
   const [layout, setLayout] = useState<CardLayout>(() => readCardLayout(QUOTA_CARD_LAYOUT_KEY));
   // Compact cards the user opened to full size; not persisted.
@@ -230,16 +234,20 @@ export function QuotaPage() {
       ),
     [entries]
   );
+  const attentionStates = useMemo(
+    () => new Map(entries.map((entry) => [attentionKey(entry), getQuota(entry)])),
+    [entries, getQuota]
+  );
   const searchedEntries = useMemo(
     () => filterEntriesBySearch(filterEntriesByTab(entries, tab), search),
     [entries, tab, search]
   );
   const filteredEntries = useMemo(
     () =>
-      attentionOnly
-        ? searchedEntries.filter((entry) => getQuota(entry)?.status === 'error')
+      attentionKeys
+        ? searchedEntries.filter((entry) => attentionKeys.has(attentionKey(entry)))
         : searchedEntries,
-    [attentionOnly, searchedEntries, getQuota]
+    [attentionKeys, searchedEntries]
   );
   const handleSearchChange = useCallback((value: string) => {
     setSearch(value);
@@ -260,8 +268,8 @@ export function QuotaPage() {
     () => paginate(sortedEntries, page, QUOTA_PAGE_SIZE),
     [sortedEntries, page]
   );
-  // The attention filter only narrows the view: automatic and "Refresh all" reads keep
-  // working on the page the unfiltered grid would show.
+  // The attention filter only narrows the view: automatic reads keep working on the page the
+  // unfiltered grid would show ("Refresh all" re-reads the cards on screen).
   const loaderItems = useMemo(
     () =>
       attentionOnly
@@ -280,10 +288,25 @@ export function QuotaPage() {
     writeQuotaUiState({ tab: next as QuotaTabId });
   }, []);
 
-  const toggleAttention = useCallback(() => {
-    setAttentionOnly((value) => !value);
+  const clearAttention = useCallback(() => {
+    setAttentionKeys(null);
     setPage(1);
+    workbenchRef.current?.focus({ preventScroll: true });
   }, []);
+  const toggleAttention = useCallback(() => {
+    if (attentionKeys) {
+      clearAttention();
+      return;
+    }
+    // The count spans every tab, so the filter does too.
+    setAttentionKeys(
+      attentionSnapshot(entries.map(attentionKey), (key) => attentionStates.get(key))
+    );
+    setSearch('');
+    setTab('all');
+    writeQuotaUiState({ tab: 'all' });
+    setPage(1);
+  }, [attentionKeys, attentionStates, clearAttention, entries]);
 
   const handleSortModeChange = useCallback((next: string) => {
     setSortMode(next as QuotaSortMode);
@@ -342,10 +365,12 @@ export function QuotaPage() {
     });
   }, [entries, error, filesGeneration, loading, sessionGeneration]);
 
-  // Once nothing needs attention the filter would show an empty grid; drop it.
+  // Once none of the filtered accounts is failing or being re-read, the filter has done its job.
   useEffect(() => {
-    if (attentionOnly && attentionCount === 0) setAttentionOnly(false);
-  }, [attentionOnly, attentionCount]);
+    if (attentionKeys && attentionSettled(attentionKeys, (key) => attentionStates.get(key))) {
+      setAttentionKeys(null);
+    }
+  }, [attentionKeys, attentionStates]);
 
   /* ---------- 加载与操作 ---------- */
 
@@ -387,9 +412,9 @@ export function QuotaPage() {
         disableControls
       )
     ) {
-      void loadQuota(loaderItems);
+      void loadQuota(pageItems);
     }
-  }, [disableControls, error, filesGeneration, loading, loadQuota, loaderItems, sessionGeneration]);
+  }, [disableControls, error, filesGeneration, loading, loadQuota, pageItems, sessionGeneration]);
 
   useDevinQuotaAutoLoad(
     loaderItems,
@@ -479,7 +504,15 @@ export function QuotaPage() {
         <QuotaPoolSummary entries={entries} quotaFor={getQuota} onJumpToAccounts={jumpToAccounts} />
       )}
 
-      <section className={styles.workbench} ref={workbenchRef} tabIndex={-1}>
+      <section
+        className={styles.workbench}
+        ref={workbenchRef}
+        tabIndex={-1}
+        aria-labelledby="quota-accounts-heading"
+      >
+        <h2 id="quota-accounts-heading" className={styles.srOnly}>
+          {t('quota_management.accounts_heading')}
+        </h2>
         {/* 提供商导航与搜索工具栏分层，避免不同控件争夺视觉焦点。 */}
         <div className={styles.tabsRow} data-reveal>
           <ProviderTabs
@@ -549,7 +582,7 @@ export function QuotaPage() {
         {attentionOnly && (
           <div className={styles.filterNotice} role="status">
             <span>{t('quota_management.attention_filter', { count: filteredEntries.length })}</span>
-            <button type="button" className={styles.filterClear} onClick={toggleAttention}>
+            <button type="button" className={styles.filterClear} onClick={clearAttention}>
               {t('quota_management.attention_clear')}
             </button>
           </div>

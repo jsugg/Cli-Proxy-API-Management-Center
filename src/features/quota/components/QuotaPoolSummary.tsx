@@ -104,13 +104,15 @@ export function QuotaPoolSummary({
     const active = entries.filter((entry) => !entry.file.disabled);
     const anyLoading = active.some((entry) => quotaFor(entry)?.status === 'loading');
     if (!anyLoading) return providers;
-    const byProvider = new Map<string, (QuotaCardState | undefined)[]>();
+    const byProvider = new Map<string, { loading: boolean; untouched: boolean }>();
     for (const entry of active) {
-      byProvider.set(entry.type, [...(byProvider.get(entry.type) ?? []), quotaFor(entry)]);
+      const state = quotaFor(entry);
+      const tally = byProvider.get(entry.type) ?? { loading: false, untouched: true };
+      if (state?.status === 'loading') tally.loading = true;
+      if (state && state.status !== 'idle') tally.untouched = false;
+      byProvider.set(entry.type, tally);
     }
-    for (const [provider, states] of byProvider) {
-      const loading = states.some((state) => state?.status === 'loading');
-      const untouched = states.every((state) => !state || state.status === 'idle');
+    for (const [provider, { loading, untouched }] of byProvider) {
       if (loading || untouched) providers.add(provider as QuotaPool['provider']);
     }
     return providers;
@@ -185,19 +187,28 @@ export function QuotaPoolSummary({
                       {t('quota_pool.accounts', { count: pool.total })}
                     </span>
                     {!!pool.unavailable && (
-                      <span className={styles.countWarn}>
-                        {` · ${t('quota_pool.unavailable_count', { count: pool.unavailable })}`}
-                      </span>
+                      <>
+                        {' · '}
+                        <span className={styles.countWarn}>
+                          {t('quota_pool.unavailable_count', { count: pool.unavailable })}
+                        </span>
+                      </>
                     )}
                     {!!gaps.get(pool.provider)?.failed && (
-                      <span className={styles.countFail}>
-                        {` · ${t('quota_pool.failed_count', { count: gaps.get(pool.provider)?.failed })}`}
-                      </span>
+                      <>
+                        {' · '}
+                        <span className={styles.countFail}>
+                          {t('quota_pool.failed_count', { count: gaps.get(pool.provider)?.failed })}
+                        </span>
+                      </>
                     )}
                     {!!gaps.get(pool.provider)?.stale && (
-                      <span className={styles.countWarn}>
-                        {` · ${t('quota_pool.stale_count', { count: gaps.get(pool.provider)?.stale })}`}
-                      </span>
+                      <>
+                        {' · '}
+                        <span className={styles.countWarn}>
+                          {t('quota_pool.stale_count', { count: gaps.get(pool.provider)?.stale })}
+                        </span>
+                      </>
                     )}
                   </span>
                 </div>

@@ -41,12 +41,17 @@ describe('quota provider tabs', () => {
 });
 
 describe('quota attention filter', () => {
-  test('filters the grid to failed reads and clears itself when none remain', () => {
-    expect(source).toContain(
-      "searchedEntries.filter((entry) => getQuota(entry)?.status === 'error')"
-    );
-    expect(source).toContain('if (attentionOnly && attentionCount === 0) setAttentionOnly(false);');
+  test('filters to a snapshot of failed accounts across every tab, settling on its own', () => {
+    expect(source).toContain('attentionKeys.has(attentionKey(entry))');
+    expect(source).toContain('attentionSnapshot(');
+    expect(source).toContain("setTab('all');");
+    expect(source).toContain('attentionSettled(attentionKeys');
     expect(source).toContain('onToggleAttention={toggleAttention}');
-    expect(source).toContain("t('quota_management.attention_clear')");
+    expect(source).toContain('onClick={clearAttention}');
+  });
+
+  test('Refresh all re-reads the cards on screen; automatic reads keep the unfiltered page', () => {
+    expect(source).toContain('void loadQuota(pageItems);');
+    expect(source.match(/loaderItems,\n/g)?.length).toBe(2);
   });
 });

@@ -169,7 +169,9 @@ export function QuotaCard(props: QuotaCardProps) {
     showReset &&
     !(
       entry.type === 'codex' &&
-      ((quota as CodexQuotaState | undefined)?.rateLimitResetCredits?.length ?? 0) > 0
+      ((quota as CodexQuotaState | undefined)?.rateLimitResetCredits ?? []).some(
+        (credit) => credit.id
+      )
     );
 
   return (
@@ -179,6 +181,7 @@ export function QuotaCard(props: QuotaCardProps) {
       }`}
       style={entranceStyle}
       data-quota-glance={glance ? '' : undefined}
+      data-quota-provider={entry.type}
     >
       <header className={styles.head}>
         <span
@@ -275,7 +278,7 @@ export function QuotaCard(props: QuotaCardProps) {
             className={styles.freshness}
             observedAt={(quota as { observedAt?: string } | undefined)?.observedAt}
           />
-          {entry.type === 'claude' && status !== 'error' && (
+          {entry.type === 'claude' && (status !== 'error' || (claudeReset.count ?? 0) > 0) && (
             <button
               type="button"
               className={`${styles.actionPill} ${styles.actionPillReset}`}

@@ -412,7 +412,7 @@ $lane-width: 210px;
   .laneHead {
     position: sticky;
     left: 0;
-    z-index: 2;
+    z-index: 4;
     background: var(--timeline-pin-bg, var(--bg-primary));
     box-shadow: 1px 0 0 var(--border-color);
   }

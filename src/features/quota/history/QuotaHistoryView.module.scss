@@ -1,3 +1,5 @@
+@use '../../../styles/mixins' as *;
+
 .panel {
   padding: 18px;
   border: 1px solid var(--border-color);
@@ -25,6 +27,41 @@
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+/* Bare status lines (loading, unsupported, empty) read as quiet notes, not body copy. */
+.panel > p[role] {
+  margin: 14px 0 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+@include mobile {
+  .panel {
+    padding: 14px;
+  }
+
+  .controls {
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+
+    > :first-child {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    > button {
+      flex: none;
+      white-space: nowrap;
+    }
+  }
+}
+
+@media (pointer: coarse) {
+  .controls button {
+    min-height: 44px;
+  }
 }
 .note {
   font-size: 12px;
@@ -106,11 +143,11 @@
   opacity: 0.75;
 }
 .gap {
-  fill: var(--danger-color, var(--text-secondary));
-  opacity: 0.14;
+  fill: var(--text-secondary);
+  opacity: 0.08;
 }
 .change {
-  stroke: var(--warning-color, var(--text-secondary));
+  stroke: var(--text-secondary);
   stroke-width: 1.5;
   stroke-dasharray: 3 3;
 }
@@ -137,11 +174,11 @@
     border-top-style: dashed;
   }
   span:nth-child(3)::before {
-    border-top: 5px solid var(--danger-color, var(--text-secondary));
-    opacity: 0.4;
+    border-top: 5px solid var(--text-secondary);
+    opacity: 0.25;
   }
   span:nth-child(4)::before {
-    border-color: var(--warning-color, var(--text-secondary));
+    border-color: var(--text-secondary);
     border-top-style: dotted;
   }
 }
@@ -150,6 +187,13 @@
   font-size: 12px;
   summary {
     cursor: pointer;
+    padding: 6px 0;
+  }
+}
+
+@media (pointer: coarse) {
+  .details summary {
+    padding: 13px 0;
   }
 }
 .tableScroll {
@@ -208,11 +252,25 @@
     box-shadow: inset 0 0 0 1px var(--primary-color);
   }
 }
+/* Account on one clipped line, the limit it tracks underneath: never split an identity mid-way. */
 .overviewLabel {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
   font-size: 12px;
   line-height: 1.4;
   color: var(--text-secondary);
-  overflow-wrap: anywhere;
+}
+.overviewAccount {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.overviewLimit {
+  overflow-wrap: break-word;
 }
 .overviewValue {
   font-size: 16px;
@@ -231,9 +289,18 @@
     background: var(--primary-color);
   }
 }
+.overviewMeter span.toneHigh {
+  background: var(--viz-success);
+}
+.overviewMeter span.toneMedium {
+  background: var(--quota-medium-color);
+}
+.overviewMeter span.toneLow {
+  background: var(--viz-failure);
+}
 .overviewMeta {
   grid-column: 1 / -1;
   font-size: 11px;
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }

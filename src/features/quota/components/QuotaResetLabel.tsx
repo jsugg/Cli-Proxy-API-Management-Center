@@ -19,7 +19,9 @@ export interface QuotaResetLabelProps {
 export function QuotaResetLabel({ display, classes, soon = false }: QuotaResetLabelProps) {
   return (
     <>
-      <span className={classes.quotaReset}>{display.absolute}</span>
+      <span className={classes.quotaReset} data-reset-absolute="">
+        {display.absolute}
+      </span>
       {display.relative && (
         <span
           className={

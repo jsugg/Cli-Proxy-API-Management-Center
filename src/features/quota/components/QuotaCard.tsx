@@ -5,7 +5,7 @@
 
 import { useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { IconChevronDown, IconRefreshCw } from '@/components/ui/icons';
+import { IconChevronDown, IconRefreshCw, IconTimer } from '@/components/ui/icons';
 import type { ClaudeQuotaState, CodexQuotaState, ResolvedTheme } from '@/types';
 import { resolveQuotaErrorMessage } from '@/utils/quota';
 import { getQuotaDisplayLabel, type QuotaLabelResolver } from '@/utils/quota/identity';
@@ -164,6 +164,15 @@ export function QuotaCard(props: QuotaCardProps) {
     Boolean(adapter.resetQuota) &&
     quota !== undefined &&
     Boolean(adapter.canResetQuota?.(quota));
+  // When the body already lists each Codex reset with its own button, a footer twin repeats it.
+  const showResetPill =
+    showReset &&
+    !(
+      entry.type === 'codex' &&
+      ((quota as CodexQuotaState | undefined)?.rateLimitResetCredits ?? []).some(
+        (credit) => credit.id
+      )
+    );
 
   return (
     <article
@@ -172,6 +181,7 @@ export function QuotaCard(props: QuotaCardProps) {
       }`}
       style={entranceStyle}
       data-quota-glance={glance ? '' : undefined}
+      data-quota-provider={entry.type}
     >
       <header className={styles.head}>
         <span
@@ -189,9 +199,10 @@ export function QuotaCard(props: QuotaCardProps) {
             <span className={styles.iconFallback}>{typeLabel.slice(0, 1).toUpperCase()}</span>
           )}
         </span>
-        <span className={styles.fileName} title={displayName}>
+        {/* A heading per account lets screen-reader users move card to card. */}
+        <h3 className={styles.fileName} title={displayName}>
           {displayName}
-        </span>
+        </h3>
         {glance !== undefined && (
           <button
             type="button"
@@ -267,29 +278,29 @@ export function QuotaCard(props: QuotaCardProps) {
             className={styles.freshness}
             observedAt={(quota as { observedAt?: string } | undefined)?.observedAt}
           />
-          {entry.type === 'claude' && (
+          {entry.type === 'claude' && (status !== 'error' || (claudeReset.count ?? 0) > 0) && (
             <button
               type="button"
-              className={styles.actionPill}
+              className={`${styles.actionPill} ${styles.actionPillReset}`}
               disabled={claudeReset.blocked}
               onClick={() => claudeReset.openDialog()}
               aria-haspopup="dialog"
               title={t(`claude_reset.${claudeReset.buttonLabel}`)}
             >
-              <IconRefreshCw size={13} className={claudeReset.busy ? styles.spinning : undefined} />
+              <IconTimer size={13} className={claudeReset.busy ? styles.spinning : undefined} />
               {t(`claude_reset.${claudeReset.buttonLabel}`)}
               {claudeReset.count ? ` (${claudeReset.count})` : ''}
             </button>
           )}
-          {showReset && (
+          {showResetPill && (
             <button
               type="button"
-              className={styles.actionPill}
+              className={`${styles.actionPill} ${styles.actionPillReset}`}
               onClick={() => onReset()}
               disabled={!canRefresh || loading || resetting}
               title={t('codex_quota.reset_button')}
             >
-              <IconRefreshCw size={13} className={resetting ? styles.spinning : undefined} />
+              <IconTimer size={13} className={resetting ? styles.spinning : undefined} />
               {t('codex_quota.reset_button')}
             </button>
           )}

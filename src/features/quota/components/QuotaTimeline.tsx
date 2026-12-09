@@ -71,6 +71,19 @@ export interface QuotaTimelineProps {
   initialOffset?: number;
 }
 
+/** Offer a line break before the domain so a masked email wraps as "seat…pha" / "@example.test". */
+const breakBeforeAt = (name: string) => {
+  const at = name.indexOf('@');
+  if (at <= 0) return name;
+  return (
+    <>
+      {name.slice(0, at)}
+      <wbr />
+      {name.slice(at)}
+    </>
+  );
+};
+
 export function QuotaTimeline({
   entries,
   quotaFor,
@@ -323,6 +336,10 @@ export function QuotaTimeline({
             {t('quota_management.windows_legend_elapsed', { defaultValue: 'elapsed' })}
           </span>
           <span className={styles.legendItem}>
+            <span className={`${styles.swatch} ${styles.swatchUsed}`} />
+            {t('quota_management.windows_legend_used')}
+          </span>
+          <span className={styles.legendItem}>
             <span className={styles.swatchCredit} />
             {t('quota_management.windows_legend_reset_credit', {
               defaultValue: 'manual reset expiry',
@@ -387,7 +404,7 @@ function Lane({ lane, span, now, mode, cells, nowPercent, resolvedTheme }: LaneP
         <div className={styles.laneTop}>
           <span className={styles.laneDot} />
           <span className={styles.laneName} title={lane.accountName ?? lane.displayName}>
-            {lane.accountName ?? lane.displayName}
+            {breakBeforeAt(lane.accountName ?? lane.displayName)}
           </span>
           {periodLabel && <span className={styles.lanePeriod}>{periodLabel}</span>}
         </div>
@@ -399,7 +416,8 @@ function Lane({ lane, span, now, mode, cells, nowPercent, resolvedTheme }: LaneP
         <div className={styles.laneLimits}>
           {lane.limits.map((limit) => (
             <span key={limit.label} className={styles.laneLimit}>
-              {lane.provider === 'meta' ? t(limit.label) : limit.label} <b>{limit.remaining}%</b>
+              {lane.provider === 'meta' ? t(limit.label) : limit.label}{' '}
+              <b>{Math.round(limit.remaining)}%</b>
             </span>
           ))}
         </div>
@@ -457,7 +475,11 @@ function Lane({ lane, span, now, mode, cells, nowPercent, resolvedTheme }: LaneP
                 )}
                 {showLabel && (
                   <span className={styles.windowLabel}>
-                    {window.remaining !== null ? `${window.remaining}% · ` : ''}
+                    {window.remaining !== null
+                      ? `${t('quota_management.windows_label_left', {
+                          percent: Math.round(window.remaining),
+                        })} · `
+                      : ''}
                     {endText}
                   </span>
                 )}

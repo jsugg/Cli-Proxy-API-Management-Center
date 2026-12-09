@@ -1,10 +1,130 @@
+@use '../../../styles/mixins' as *;
+
+/* Pooled remaining quota per provider. The bar carries the state colour (same
+ * thresholds as each card's meter); figures stay in ink. */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.sectionHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+/* Phone-only shortcut: the summary is long enough there to bury the account cards. */
+.jumpLink {
+  display: none;
+  min-height: 44px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  text-underline-offset: 3px;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+}
+
+@include mobile {
+  .jumpLink {
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
+.explainer {
+  min-width: 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+
+  summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    cursor: pointer;
+    list-style: none;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, var(--text-secondary) 40%, transparent);
+    text-underline-offset: 3px;
+    border-radius: 6px;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &::after {
+      content: '';
+      width: 6px;
+      height: 6px;
+      border-right: 1.5px solid currentColor;
+      border-bottom: 1.5px solid currentColor;
+      transform: translateY(-2px) rotate(45deg);
+      transition: transform var(--dur-hover, 200ms) var(--ease-out-strong, ease-out);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--primary-color);
+      outline-offset: 2px;
+    }
+  }
+
+  &[open] summary::after {
+    transform: translateY(1px) rotate(-135deg);
+  }
+
+  &[open] {
+    flex-basis: 100%;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .explainer summary:hover {
+    color: var(--text-primary);
+  }
+}
+
+.note {
+  max-width: 72ch;
+  margin: 4px 0 2px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 256px), 1fr));
   gap: 14px;
 }
 
 .card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
   min-width: 0;
   padding: 16px;
   border: 1px solid var(--border-color);
@@ -12,36 +132,189 @@
   background: var(--bg-primary);
 }
 
-.heading {
+.cardHead {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+
+  h3 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 650;
+    color: var(--text-primary);
+    white-space: nowrap;
+  }
+}
+
+.iconWrap {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--bg-tertiary) 70%, transparent);
+
+  img {
+    width: 18px;
+    height: 18px;
+    object-fit: contain;
+    display: block;
+  }
+}
+
+.cardTitle {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.count {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--text-secondary);
+}
+
+/* Each tally wraps as a unit, never as "1 / out of date". */
+.countTotal,
+.countFail,
+.countWarn {
+  white-space: nowrap;
+}
+
+.countFail {
+  color: color-mix(in srgb, var(--viz-failure) 78%, var(--text-primary));
+}
+
+.countWarn {
+  color: color-mix(in srgb, var(--quota-medium-color) 50%, var(--text-primary));
+}
+
+.limit {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.limitHead {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
   gap: 12px;
-  overflow-wrap: anywhere;
+  min-width: 0;
 
-  h2 {
-    margin: 0;
-    font-size: 16px;
-  }
   strong {
+    flex: none;
+    font-size: 15px;
+    font-weight: 650;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
+    color: var(--text-primary);
   }
 }
 
-.limit {
-  margin-top: 18px;
+.limitLabel {
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
 }
+
+.period {
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
+strong.unknown {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.pending {
+  flex: none;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
 .track {
-  height: 5px;
-  margin: 9px 0;
+  height: 6px;
   overflow: hidden;
-  border-radius: 3px;
-  background: var(--bg-tertiary);
+  border-radius: $radius-full;
+  background: color-mix(in srgb, var(--text-primary) 8%, transparent);
+
   span {
     display: block;
     height: 100%;
-    background: var(--primary-color);
+    border-radius: inherit;
+  }
+}
+
+.trackPending {
+  background-image: linear-gradient(
+    90deg,
+    transparent 20%,
+    color-mix(in srgb, var(--text-primary) 8%, transparent) 50%,
+    transparent 80%
+  );
+  background-repeat: no-repeat;
+  background-size: 220% 100%;
+  animation: pool-pending-sweep 1.2s linear infinite;
+}
+
+@keyframes pool-pending-sweep {
+  from {
+    background-position: -110% 0;
+  }
+  to {
+    background-position: 210% 0;
+  }
+}
+
+.toneHigh {
+  background: var(--viz-success);
+}
+
+.toneMedium {
+  background: var(--quota-medium-color);
+}
+
+:global(:root:not([data-theme='dark'])) {
+  .toneHigh {
+    background: color-mix(in srgb, var(--viz-success) 78%, var(--text-primary));
+  }
+
+  .toneMedium {
+    background: color-mix(in srgb, var(--quota-medium-color) 70%, var(--text-primary));
+  }
+}
+
+.toneLow {
+  background: var(--viz-failure);
+}
+
+/* Thin evidence: the figure stays, but it no longer looks as certain as a full reading. */
+.limit[data-thin] {
+  .limitHead strong {
+    color: var(--text-secondary);
+    font-weight: 550;
+  }
+
+  /* Partial evidence is hatched rather than faded, so the fill keeps its contrast. */
+  .track span {
+    background-image: repeating-linear-gradient(
+      135deg,
+      rgb(255 255 255 / 0.5) 0 3px,
+      transparent 3px 6px
+    );
+  }
+
+  .meta > span:first-child {
+    color: color-mix(in srgb, var(--quota-medium-color) 50%, var(--text-primary));
   }
 }
 
@@ -49,13 +322,45 @@
   display: flex;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  gap: 2px 12px;
   font-size: 12px;
+  line-height: 1.45;
   color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
-.note {
-  margin: 10px 0 0;
-  font-size: 12px;
-  color: var(--text-secondary);
+.reset {
+  margin-left: auto;
+  text-align: right;
+}
+
+@media (pointer: coarse) {
+  .explainer summary {
+    min-height: 44px;
+  }
+}
+
+@include mobile {
+  .grid {
+    gap: 10px;
+  }
+
+  .card {
+    gap: 12px;
+    padding: 14px;
+  }
+
+  .limit {
+    gap: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .explainer summary::after {
+    transition: none;
+  }
+
+  .trackPending {
+    animation: none;
+  }
 }

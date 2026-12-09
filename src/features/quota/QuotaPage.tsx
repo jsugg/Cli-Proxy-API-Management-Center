@@ -22,7 +22,7 @@ import { StackedColumns } from '@/components/ui/StackedColumns';
 import { readCardLayout, writeCardLayout, type CardLayout } from '@/components/ui/cardLayout';
 import { useHeaderRefresh } from '@/hooks/useHeaderRefresh';
 import { useNow } from '@/hooks/useNow';
-import { useRevealGroup } from '@/hooks/motion';
+import { prefersReducedMotion, useRevealGroup } from '@/hooks/motion';
 import { useAuthStore, useQuotaStore, useThemeStore } from '@/stores';
 import type { AuthFileItem, ResolvedTheme } from '@/types';
 import { createQuotaLabelResolver, getQuotaCacheKey } from '@/utils/quota/identity';
@@ -65,6 +65,7 @@ import { useQuotaActions } from './hooks/useQuotaActions';
 import { useQuotaBatchLoader } from './hooks/useQuotaBatchLoader';
 import { useQuotaAutoRevalidate } from './hooks/useQuotaAutoRevalidate';
 import { readQuotaUiState, writeQuotaUiState } from './uiState';
+import { attentionSettled, attentionSnapshot } from './attention';
 import styles from './QuotaPage.module.scss';
 
 const TAB_IDS: string[] = ['all', ...QUOTA_TAB_ORDER];
@@ -75,6 +76,8 @@ const SKELETON_CARD_COUNT = 6;
  * identity-aware display label. Keep the filename fallback stable for memoization.
  */
 const displayNameFor = (name: string) => name;
+
+const attentionKey = (entry: QuotaFileEntry) => `${entry.type}:${getQuotaCacheKey(entry.file)}`;
 
 export function QuotaPage() {
   const { t } = useTranslation();
@@ -90,11 +93,21 @@ export function QuotaPage() {
   );
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
+  // Narrow the grid to accounts whose last read failed; set from the header's attention count.
+  const [attentionKeys, setAttentionKeys] = useState<ReadonlySet<string> | null>(null);
+  const attentionOnly = attentionKeys !== null;
   const [showEmails, setShowEmails] = useState(false);
   const [layout, setLayout] = useState<CardLayout>(() => readCardLayout(QUOTA_CARD_LAYOUT_KEY));
   // Compact cards the user opened to full size; not persisted.
   const [expandedCards, setExpandedCards] = useState<ReadonlySet<string>>(() => new Set());
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const workbenchRef = useRef<HTMLElement>(null);
+  const jumpToAccounts = useCallback(() => {
+    const target = workbenchRef.current;
+    if (!target) return;
+    target.scrollIntoView({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    target.focus({ preventScroll: true });
+  }, []);
   // 页头 + tabs 的入场级联（标题 → meta → 动作 → tabs，级差 70ms）
   const revealRef = useRevealGroup<HTMLDivElement>();
 
@@ -208,6 +221,11 @@ export function QuotaPage() {
     [entries, showEmails, copilotLoginFor]
   );
   const tabCounts = useMemo(() => buildTabCounts(entries), [entries]);
+  // Providers without credentials stay out of the strip; the active tab always remains reachable.
+  const visibleTabIds = useMemo(
+    () => TAB_IDS.filter((id) => id === 'all' || id === tab || (tabCounts[id] ?? 0) > 0),
+    [tabCounts, tab]
+  );
   // Account-level settings span every page and tab, so count over all entries.
   const codexCreditOverageCounts = useMemo(
     () =>
@@ -216,9 +234,20 @@ export function QuotaPage() {
       ),
     [entries]
   );
-  const filteredEntries = useMemo(
+  const attentionStates = useMemo(
+    () => new Map(entries.map((entry) => [attentionKey(entry), getQuota(entry)])),
+    [entries, getQuota]
+  );
+  const searchedEntries = useMemo(
     () => filterEntriesBySearch(filterEntriesByTab(entries, tab), search),
     [entries, tab, search]
+  );
+  const filteredEntries = useMemo(
+    () =>
+      attentionKeys
+        ? searchedEntries.filter((entry) => attentionKeys.has(attentionKey(entry)))
+        : searchedEntries,
+    [attentionKeys, searchedEntries]
   );
   const handleSearchChange = useCallback((value: string) => {
     setSearch(value);
@@ -239,12 +268,45 @@ export function QuotaPage() {
     () => paginate(sortedEntries, page, QUOTA_PAGE_SIZE),
     [sortedEntries, page]
   );
+  // The attention filter only narrows the view: automatic reads keep working on the page the
+  // unfiltered grid would show ("Refresh all" re-reads the cards on screen).
+  const loaderItems = useMemo(
+    () =>
+      attentionOnly
+        ? paginate(
+            sortQuotaEntries(searchedEntries, sortMode, resolveNextRecovery),
+            page,
+            QUOTA_PAGE_SIZE
+          ).pageItems
+        : pageItems,
+    [attentionOnly, searchedEntries, sortMode, resolveNextRecovery, page, pageItems]
+  );
 
   const handleTabChange = useCallback((next: string) => {
     setTab(next as QuotaTabId);
     setPage(1);
     writeQuotaUiState({ tab: next as QuotaTabId });
   }, []);
+
+  const clearAttention = useCallback(() => {
+    setAttentionKeys(null);
+    setPage(1);
+    workbenchRef.current?.focus({ preventScroll: true });
+  }, []);
+  const toggleAttention = useCallback(() => {
+    if (attentionKeys) {
+      clearAttention();
+      return;
+    }
+    // The count spans every tab, so the filter does too.
+    setAttentionKeys(
+      attentionSnapshot(entries.map(attentionKey), (key) => attentionStates.get(key))
+    );
+    setSearch('');
+    setTab('all');
+    writeQuotaUiState({ tab: 'all' });
+    setPage(1);
+  }, [attentionKeys, attentionStates, clearAttention, entries]);
 
   const handleSortModeChange = useCallback((next: string) => {
     setSortMode(next as QuotaSortMode);
@@ -303,6 +365,13 @@ export function QuotaPage() {
     });
   }, [entries, error, filesGeneration, loading, sessionGeneration]);
 
+  // Once none of the filtered accounts is failing or being re-read, the filter has done its job.
+  useEffect(() => {
+    if (attentionKeys && attentionSettled(attentionKeys, (key) => attentionStates.get(key))) {
+      setAttentionKeys(null);
+    }
+  }, [attentionKeys, attentionStates]);
+
   /* ---------- 加载与操作 ---------- */
 
   const { batchLoading, loadQuota } = useQuotaBatchLoader();
@@ -348,7 +417,7 @@ export function QuotaPage() {
   }, [disableControls, error, filesGeneration, loading, loadQuota, pageItems, sessionGeneration]);
 
   useDevinQuotaAutoLoad(
-    pageItems,
+    loaderItems,
     disableControls ||
       loading ||
       batchLoading ||
@@ -358,7 +427,7 @@ export function QuotaPage() {
   );
 
   useQuotaAutoRevalidate(
-    pageItems,
+    loaderItems,
     disableControls ||
       loading ||
       batchLoading ||
@@ -424,20 +493,30 @@ export function QuotaPage() {
         totalCount={entries.length}
         loadedCount={loadedCount}
         attentionCount={attentionCount}
+        attentionActive={attentionOnly}
+        onToggleAttention={toggleAttention}
         refreshing={loading || batchLoading}
         disableControls={disableControls}
         onRefreshAll={handleRefreshAll}
       />
 
       {!loading && !error && filesGeneration === sessionGeneration && (
-        <QuotaPoolSummary entries={entries} quotaFor={getQuota} />
+        <QuotaPoolSummary entries={entries} quotaFor={getQuota} onJumpToAccounts={jumpToAccounts} />
       )}
 
-      <section className={styles.workbench}>
+      <section
+        className={styles.workbench}
+        ref={workbenchRef}
+        tabIndex={-1}
+        aria-labelledby="quota-accounts-heading"
+      >
+        <h2 id="quota-accounts-heading" className={styles.srOnly}>
+          {t('quota_management.accounts_heading')}
+        </h2>
         {/* 提供商导航与搜索工具栏分层，避免不同控件争夺视觉焦点。 */}
         <div className={styles.tabsRow} data-reveal>
           <ProviderTabs
-            types={TAB_IDS}
+            types={visibleTabIds}
             counts={tabCounts}
             active={tab}
             resolvedTheme={resolvedTheme}
@@ -490,16 +569,24 @@ export function QuotaPage() {
                 size="sm"
               />
             </div>
-            <CardLayoutSwitch value={layout} onChange={handleLayoutChange} />
+            <CardLayoutSwitch
+              className={styles.layoutSwitch}
+              value={layout}
+              onChange={handleLayoutChange}
+            />
           </div>
         </div>
 
-        <QuotaHistoryPanel
-          enabled={true}
-          provider={tab === 'all' ? undefined : tab}
-          entries={filesGeneration === sessionGeneration ? entries : []}
-          showEmails={showEmails}
-        />
+        <p className={styles.legendNote}>{t('quota_management.percent_legend')}</p>
+
+        {attentionOnly && (
+          <div className={styles.filterNotice} role="status">
+            <span>{t('quota_management.attention_filter', { count: filteredEntries.length })}</span>
+            <button type="button" className={styles.filterClear} onClick={clearAttention}>
+              {t('quota_management.attention_clear')}
+            </button>
+          </div>
+        )}
 
         {error && (
           <div className={styles.errorBanner} role="alert">
@@ -582,6 +669,14 @@ export function QuotaPage() {
             </Button>
           </div>
         )}
+
+        {/* Recorded history analyses the accounts above, so it follows the cards. */}
+        <QuotaHistoryPanel
+          enabled={true}
+          provider={tab === 'all' ? undefined : tab}
+          entries={filesGeneration === sessionGeneration ? entries : []}
+          showEmails={showEmails}
+        />
 
         {/* 时间线只比较当前页凭证，避免大量凭证一次性生成无界泳道。 */}
         <QuotaTimeline

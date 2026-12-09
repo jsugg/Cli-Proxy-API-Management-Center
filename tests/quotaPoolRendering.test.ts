@@ -262,7 +262,7 @@ test('limited Copilot seats pool request counts into a remaining percentage', as
     )
   );
   // (0 + 240) / (50,000 + 300), not the unweighted mean of 0% and 80%.
-  expect(markup).toContain('<strong>0% remaining</strong>');
+  expect(markup).toContain('<strong>0%</strong>');
   expect(markup).toContain('1 exhausted · 50,060/50,300 used');
 
   const balanced = premiumRow(
@@ -274,7 +274,7 @@ test('limited Copilot seats pool request counts into a remaining percentage', as
       Date.now()
     )
   );
-  expect(balanced).toContain('<strong>12% remaining</strong>');
+  expect(balanced).toContain('<strong>12%</strong>');
   expect(balanced).not.toContain('exhausted');
 });
 
@@ -301,7 +301,7 @@ test('Copilot excludes chat-disabled and runtime-unavailable seats from usable p
     Date.now()
   );
   expect(markup).toContain('3 unavailable');
-  expect(premiumRow(markup)).toContain('<strong>0% remaining</strong>');
+  expect(premiumRow(markup)).toContain('<strong>0%</strong>');
   expect(premiumRow(markup)).toContain('1/4 observed');
   expect(markup).not.toContain('Unlimited');
 });
@@ -337,9 +337,114 @@ test('antigravity summary names spent weekly seats and the 5-hour seats they blo
   );
   expect(markup).toContain('Antigravity');
   expect(markup).toContain('3 enabled credentials');
-  expect(markup).toContain('Gemini models · 168h');
+  // The period renders as its own muted span after the group label.
+  expect(markup).toMatch(/Gemini models<span[^>]*> · 7d<\/span>/);
   expect(markup).toContain('30%');
   expect(markup).toContain('3/3 observed · 2 exhausted');
   expect(markup).toContain('3/3 observed · 2 blocked by weekly limit');
-  expect(markup).toContain('Next reset in 3d');
+  expect(markup).toContain('Resets in 3d');
+});
+
+test('labels that already name their window drop the redundant period suffix', async () => {
+  await i18n.changeLanguage('en');
+  const markup = renderToStaticMarkup(
+    createElement(QuotaPoolSummary, {
+      entries: [{ type: 'claude' as const, file: { name: 'a' } }],
+      quotaFor: () => ({
+        status: 'success',
+        observedAt: new Date().toISOString(),
+        windows: [
+          {
+            id: 'seven-day',
+            label: 'Weekly limit',
+            labelKey: 'claude_quota.seven_day',
+            usedPercent: 20,
+            periodHours: 168,
+            resetLabel: '',
+          },
+        ],
+      }),
+      now: Date.now(),
+    })
+  );
+  expect(markup).toContain('Weekly limit');
+  expect(markup).not.toContain('168h');
+});
+
+test('a provider still reading shows a pending state instead of Unknown', async () => {
+  await i18n.changeLanguage('en');
+  const markup = renderToStaticMarkup(
+    createElement(QuotaPoolSummary, {
+      entries: [{ type: 'codex' as const, file: { name: 'a' } }],
+      quotaFor: () => ({ status: 'loading' }),
+      now: Date.now(),
+    })
+  );
+  expect(markup).toContain('Checking…');
+  expect(markup).not.toContain('Unknown');
+  expect(markup).toContain('How these figures are calculated');
+});
+
+test('a figure from under half the accounts is marked thin', async () => {
+  await i18n.changeLanguage('en');
+  const now = Date.now();
+  const markup = renderToStaticMarkup(
+    createElement(QuotaPoolSummary, {
+      entries: ['a', 'b', 'c'].map((name) => ({ type: 'claude' as const, file: { name } })),
+      quotaFor: (entry: { file: { name: string } }) =>
+        entry.file.name === 'a'
+          ? {
+              status: 'success',
+              observedAt: new Date(now).toISOString(),
+              windows: [
+                {
+                  id: 'seven-day',
+                  label: 'Weekly limit',
+                  labelKey: 'claude_quota.seven_day',
+                  usedPercent: 20,
+                  periodHours: 168,
+                  resetAtMs: now + 3_600_000,
+                  resetLabel: '',
+                },
+              ],
+            }
+          : { status: 'error', error: 'failed' },
+      now,
+    })
+  );
+  expect(markup).toContain('data-thin=""');
+  expect(markup).toContain('1/3 observed');
+});
+
+test('a provider waiting for its turn reads as checking while other reads run', async () => {
+  await i18n.changeLanguage('en');
+  const markup = renderToStaticMarkup(
+    createElement(QuotaPoolSummary, {
+      entries: [
+        { type: 'claude' as const, file: { name: 'a' } },
+        { type: 'copilot' as const, file: { name: 'b', type: 'copilot' } },
+      ],
+      quotaFor: (entry: { type: string }) =>
+        entry.type === 'claude' ? { status: 'loading' } : undefined,
+      now: Date.now(),
+    })
+  );
+  expect(markup).not.toContain('Unknown');
+  expect(markup).not.toContain('Next reset unknown');
+  expect(markup.match(/Checking…/g)?.length).toBeGreaterThanOrEqual(2);
+});
+
+test('the summary offers a jump to the accounts only when the page can scroll there', async () => {
+  await i18n.changeLanguage('en');
+  const props = {
+    entries: [{ type: 'claude' as const, file: { name: 'a' } }],
+    quotaFor: () => undefined,
+    now: Date.now(),
+  };
+  expect(renderToStaticMarkup(createElement(QuotaPoolSummary, props))).not.toContain(
+    'Go to accounts'
+  );
+  expect(
+    renderToStaticMarkup(createElement(QuotaPoolSummary, { ...props, onJumpToAccounts: () => {} }))
+  ).toContain('Go to accounts');
 });

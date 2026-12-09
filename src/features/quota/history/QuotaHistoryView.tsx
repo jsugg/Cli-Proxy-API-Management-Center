@@ -18,6 +18,11 @@ import { buildHistoryPlot } from './plot';
 import { historyLimitLabel, historyProviderLabel } from './labels';
 import type { QuotaHistoryState } from './session';
 import styles from './QuotaHistoryView.module.scss';
+import { formatQuotaPeriod } from '../components/quotaPeriod';
+import {
+  QUOTA_PROGRESS_HIGH_THRESHOLD,
+  QUOTA_PROGRESS_MEDIUM_THRESHOLD,
+} from '../components/QuotaMeter';
 
 export const HISTORY_RANGE_HOURS = [6, 24, 72, 168] as const;
 
@@ -105,15 +110,19 @@ export function QuotaHistoryView({
       day: '2-digit',
       hour: '2-digit',
       minute: '2-digit',
+      // Same 24-hour clock as the account cards' reset times.
+      hourCycle: 'h23',
     });
   const formatPercent = (value: number) =>
     `${value.toLocaleString(i18n.language, { maximumFractionDigits: 1 })}%`;
-  const trackLabel = (item: HistoryTrack) =>
-    `${historyProviderLabel(t, item.provider)} · ${accountLabel(item, entries, labelForFile)} · ${historyLimitLabel(t, item.provider, item.limitId)} · ${
+  const trackLimit = (item: HistoryTrack) =>
+    `${historyProviderLabel(t, item.provider)} · ${historyLimitLabel(t, item.provider, item.limitId)} · ${
       item.periodSeconds === null
         ? t('quota_history.period_unknown')
-        : t('quota_pool.period', { hours: item.periodSeconds / 3600 })
+        : formatQuotaPeriod(t, item.periodSeconds / 3600)
     }`;
+  const trackAccount = (item: HistoryTrack) => accountLabel(item, entries, labelForFile);
+  const trackLabel = (item: HistoryTrack) => `${trackAccount(item)} · ${trackLimit(item)}`;
   const ready = connected && state.status === 'ready';
   const reason = collectorError ? 'collector_error' : collectorStale ? 'stale' : analysis.reason;
   return (
@@ -195,7 +204,8 @@ export function QuotaHistoryView({
                 items={ranked}
                 selectedKey={track.key}
                 onSelect={setSelectedKey}
-                label={trackLabel}
+                account={trackAccount}
+                limit={trackLimit}
                 formatPercent={formatPercent}
               />
               {unreadable > 0 && (
@@ -225,7 +235,9 @@ export function QuotaHistoryView({
                   <dd>
                     {forecast && analysis.exhaustionAt !== null
                       ? formatTime(analysis.exhaustionAt)
-                      : t('quota_pool.unknown')}
+                      : forecast
+                        ? t('quota_history.exhaustion_beyond', { time: formatTime(forecast.endAt) })
+                        : t('quota_pool.unknown')}
                   </dd>
                 </div>
               </dl>
@@ -249,18 +261,6 @@ export function QuotaHistoryView({
                         })}
                   </p>
                 )}
-              <p className={styles.note}>
-                {t('quota_history.evidence', {
-                  count: analysis.sampleCount,
-                  span: Math.round(analysis.spanMs / 60000),
-                  age:
-                    analysis.ageMs === null
-                      ? t('quota_pool.unknown')
-                      : Math.floor(analysis.ageMs / 60000),
-                  known: analysis.usableCount,
-                  total: analysis.totalCount,
-                })}
-              </p>
               <div className={styles.chart}>
                 <div className={styles.yAxis} aria-hidden="true">
                   <span>100%</span>
@@ -372,7 +372,23 @@ export function QuotaHistoryView({
                 <span>{t('quota_history.gap')}</span>
                 <span>{t('quota_history.change')}</span>
               </div>
-              <p className={styles.note}>{t('quota_history.assumption')}</p>
+              {/* Method notes stay one tap away so the readings lead. */}
+              <details className={styles.details}>
+                <summary>{t('quota_history.method')}</summary>
+                <p className={styles.note}>
+                  {t('quota_history.evidence', {
+                    count: analysis.sampleCount,
+                    span: Math.round(analysis.spanMs / 60000),
+                    age:
+                      analysis.ageMs === null
+                        ? t('quota_pool.unknown')
+                        : Math.floor(analysis.ageMs / 60000),
+                    known: analysis.usableCount,
+                    total: analysis.totalCount,
+                  })}
+                </p>
+                <p className={styles.note}>{t('quota_history.assumption')}</p>
+              </details>
               <details className={styles.details}>
                 <summary>{t('quota_history.observations')}</summary>
                 <p className={styles.note}>
@@ -423,17 +439,29 @@ export function QuotaHistoryView({
   );
 }
 
+/** Same thresholds as the account meters, so a level reads the same everywhere on the page. */
+const meterTone = (remaining: number | null) =>
+  remaining === null
+    ? undefined
+    : remaining >= QUOTA_PROGRESS_HIGH_THRESHOLD
+      ? styles.toneHigh
+      : remaining >= QUOTA_PROGRESS_MEDIUM_THRESHOLD
+        ? styles.toneMedium
+        : styles.toneLow;
+
 function HistoryOverview({
   items,
   selectedKey,
   onSelect,
-  label,
+  account,
+  limit,
   formatPercent,
 }: {
   items: readonly TrackOverview[];
   selectedKey: string;
   onSelect: (key: string) => void;
-  label: (track: HistoryTrack) => string;
+  account: (track: HistoryTrack) => string;
+  limit: (track: HistoryTrack) => string;
   formatPercent: (value: number) => string;
 }) {
   const { t } = useTranslation();
@@ -449,14 +477,22 @@ function HistoryOverview({
             aria-pressed={selected}
             onClick={() => onSelect(item.track.key)}
           >
-            <span className={styles.overviewLabel}>{label(item.track)}</span>
+            <span className={styles.overviewLabel}>
+              <span className={styles.overviewAccount} title={account(item.track)}>
+                {account(item.track)}
+              </span>
+              <span className={styles.overviewLimit}>{limit(item.track)}</span>
+            </span>
             <span className={styles.overviewValue}>
               {item.latestRemaining === null
                 ? t('quota_pool.unknown')
                 : formatPercent(item.latestRemaining)}
             </span>
             <span className={styles.overviewMeter} aria-hidden="true">
-              <span style={{ width: `${item.latestRemaining ?? 0}%` }} />
+              <span
+                className={meterTone(item.latestRemaining)}
+                style={{ width: `${item.latestRemaining ?? 0}%` }}
+              />
             </span>
             <span className={styles.overviewMeta}>
               {!item.fresh

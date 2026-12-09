@@ -23,9 +23,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .card:hover {
-    transform: translateY(-2px);
     border-color: var(--border-hover);
-    box-shadow: 0 12px 26px -14px rgb(0 0 0 / 0.16);
   }
 }
 
@@ -77,6 +75,7 @@
 
 .fileName {
   min-width: 0;
+  margin: 0;
   font-family: $font-mono;
   font-size: 12.5px;
   font-weight: 600;
@@ -108,7 +107,7 @@
   border: 1px solid transparent;
   border-radius: 8px;
   background: none;
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
   cursor: pointer;
   transition:
     color var(--dur-hover, 200ms) var(--ease-out-strong, ease-out),
@@ -160,7 +159,7 @@
   border: 1px dashed var(--border-color);
   border-radius: 10px;
   background: none;
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
   transition:
     transform var(--dur-press, 160ms) var(--ease-out-strong, ease-out),
     border-color var(--dur-hover, 200ms) var(--ease-out-strong, ease-out),
@@ -267,9 +266,9 @@
 /* ---------- error ---------- */
 
 .errorStrip {
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.5;
-  color: var(--viz-failure);
+  color: color-mix(in srgb, var(--viz-failure) 78%, var(--text-primary));
   background: color-mix(in srgb, var(--viz-failure) 8%, transparent);
   border: 1px solid color-mix(in srgb, var(--viz-failure) 32%, transparent);
   border-radius: 9px;
@@ -289,9 +288,15 @@
 
 .freshness {
   margin-right: auto;
-  font-size: 11px;
-  color: var(--text-tertiary);
+  font-size: 12px;
+  color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
+
+  /* Past the refresh window: say so in the warning hue rather than looking live. */
+  &[data-stale] {
+    color: color-mix(in srgb, var(--quota-medium-color) 50%, var(--text-primary));
+    font-weight: 600;
+  }
 }
 
 /* 安静描边药丸（与凭证卡图标动作同族：hover 才显色块） */
@@ -330,11 +335,46 @@
   }
 }
 
+/* Spending a reset is a different act from re-reading quota: dashed edge, distinct icon. */
+.actionPillReset {
+  border-color: color-mix(in srgb, var(--quota-medium-color) 45%, var(--border-color));
+  background: color-mix(in srgb, var(--quota-medium-color) 9%, transparent);
+  color: var(--text-primary);
+}
+
 @media (hover: hover) and (pointer: fine) {
   .actionPill:hover:not(:disabled) {
     border-color: var(--border-hover);
     background: color-mix(in srgb, var(--bg-tertiary) 55%, transparent);
     color: var(--text-primary);
+  }
+}
+
+@media (pointer: coarse) {
+  .actionPill {
+    min-height: 44px;
+    padding: 8px 14px;
+    font-size: 12.5px;
+  }
+
+  .glanceToggle {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+/* Freshness gets its own line; actions share the row evenly instead of wrapping ragged. */
+.actionRow {
+  gap: 8px;
+
+  .freshness {
+    flex: 1 0 100%;
+  }
+
+  .actionPill {
+    flex: 1 1 auto;
+    justify-content: center;
+    white-space: normal;
   }
 }
 

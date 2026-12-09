@@ -29,7 +29,7 @@ $lane-width: 210px;
 .range {
   margin: 2px 0 0;
   font-size: 12px;
-  color: var(--text-quaternary);
+  color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
 
@@ -90,7 +90,7 @@ $lane-width: 210px;
   display: grid;
   place-items: center;
   padding: $spacing-lg;
-  color: var(--text-quaternary);
+  color: var(--text-secondary);
   font-size: 12px;
   text-align: center;
 }
@@ -111,7 +111,7 @@ $lane-width: 210px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--text-quaternary);
+  color: var(--text-secondary);
   display: flex;
   align-items: flex-end;
 }
@@ -142,7 +142,7 @@ $lane-width: 210px;
 
 .axisWeekday {
   font-size: 10px;
-  color: var(--text-quaternary);
+  color: var(--text-secondary);
   min-height: 12px;
 }
 
@@ -185,13 +185,13 @@ $lane-width: 210px;
   background: var(--provider-accent, var(--text-quaternary));
 }
 
+/* Names arrive already masked ("seat…pha@…"); wrap before the @ rather than clipping again. */
 .laneName {
+  min-width: 0;
   font-size: 12.5px;
   font-weight: 600;
   color: var(--text-primary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: break-word;
 }
 
 .laneGroupName {
@@ -222,7 +222,7 @@ $lane-width: 210px;
   padding: 1px 6px;
   border-radius: $radius-sm;
   font-size: 10.5px;
-  color: var(--text-quaternary);
+  color: var(--text-secondary);
   background: var(--bg-tertiary);
 
   b {
@@ -290,14 +290,14 @@ $lane-width: 210px;
 .windowNext {
   background: transparent;
   border: 1px dashed color-mix(in srgb, var(--provider-accent) 32%, transparent);
-  color: var(--text-quaternary);
+  color: var(--text-secondary);
 }
 
 // Elapsed: recedes.
 .windowPast {
   background: color-mix(in srgb, var(--provider-accent) 8%, transparent);
   border: 1px solid transparent;
-  color: var(--text-quaternary);
+  color: var(--text-secondary);
 }
 
 // Consumed portion of the current window, drawn behind its label.
@@ -341,7 +341,7 @@ $lane-width: 210px;
   z-index: 2;
   padding-left: 10px;
   font-size: 11px;
-  color: var(--text-quaternary);
+  color: var(--text-secondary);
 }
 
 .legend {
@@ -350,7 +350,7 @@ $lane-width: 210px;
   flex-wrap: wrap;
   gap: $spacing-md;
   font-size: 11px;
-  color: var(--text-quaternary);
+  color: var(--text-secondary);
 }
 
 .legendItem {
@@ -378,6 +378,10 @@ $lane-width: 210px;
   background: color-mix(in srgb, var(--text-tertiary, #888) 12%, transparent);
 }
 
+.swatchUsed {
+  background: color-mix(in srgb, var(--text-secondary) 45%, transparent);
+}
+
 .swatchCredit {
   width: 2px;
   height: 14px;
@@ -400,5 +404,24 @@ $lane-width: 210px;
   .axis,
   .lane {
     min-width: 720px;
+    grid-template-columns: 150px 1fr;
+  }
+
+  /* Keep each credential's name in view while its bars scroll sideways. */
+  .axisLabel,
+  .laneHead {
+    position: sticky;
+    left: 0;
+    z-index: 4;
+    background: var(--timeline-pin-bg, var(--bg-primary));
+    box-shadow: 1px 0 0 var(--border-color);
+  }
+}
+
+@media (pointer: coarse) {
+  .nav button,
+  .modes button {
+    min-height: 44px;
+    min-width: 44px;
   }
 }

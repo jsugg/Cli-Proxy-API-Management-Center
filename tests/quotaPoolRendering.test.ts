@@ -305,3 +305,41 @@ test('Copilot excludes chat-disabled and runtime-unavailable seats from usable p
   expect(premiumRow(markup)).toContain('1/4 observed');
   expect(markup).not.toContain('Unlimited');
 });
+
+test('antigravity summary names spent weekly seats and the 5-hour seats they block', async () => {
+  await i18n.changeLanguage('en');
+  const now = Date.parse('2026-12-09T16:00:00Z');
+  const bucket = (window: string, remainingFraction: number) => ({
+    id: window,
+    label: window === 'weekly' ? 'Weekly Limit Remaining' : 'Five Hour Limit Remaining',
+    window,
+    remainingFraction,
+    periodHours: window === 'weekly' ? 168 : 5,
+    resetAtMs: remainingFraction < 1 ? now + 3 * 24 * 60 * 60_000 : null,
+  });
+  const state = (weekly: number) => ({
+    status: 'success' as const,
+    observedAt: new Date(now).toISOString(),
+    groups: [
+      {
+        id: 'gemini-models',
+        label: 'Gemini Models',
+        buckets: [bucket('5h', 1), bucket('weekly', weekly)],
+      },
+    ],
+  });
+  const markup = renderToStaticMarkup(
+    createElement(QuotaPoolSummary, {
+      entries: ['a', 'b', 'c'].map((name) => ({ type: 'antigravity' as const, file: { name } })),
+      quotaFor: (entry: { file: { name: string } }) => state(entry.file.name === 'c' ? 0.9 : 0),
+      now,
+    })
+  );
+  expect(markup).toContain('Antigravity');
+  expect(markup).toContain('3 enabled credentials');
+  expect(markup).toContain('Gemini models · 168h');
+  expect(markup).toContain('30%');
+  expect(markup).toContain('3/3 observed · 2 exhausted');
+  expect(markup).toContain('3/3 observed · 2 blocked by weekly limit');
+  expect(markup).toContain('Next reset in 3d');
+});

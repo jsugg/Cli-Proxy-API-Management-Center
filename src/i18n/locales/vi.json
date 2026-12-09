@@ -107,6 +107,7 @@
     "unlimited": "Không giới hạn",
     "unlimited_count": "{{count}} không giới hạn",
     "exhausted_count": "{{count}} đã hết",
+    "blocked_count": "{{count}} bị chặn bởi giới hạn tuần",
     "used_of": "đã dùng {{used}}/{{entitlement}}"
   },
   "common": {

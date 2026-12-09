@@ -12,6 +12,7 @@ const POOL_TITLES: Record<QuotaPool['provider'], string> = {
   claude: 'Claude',
   codex: 'Codex',
   copilot: 'GitHub Copilot',
+  antigravity: 'Antigravity',
 };
 
 interface QuotaPoolSummaryProps {
@@ -87,6 +88,7 @@ export function QuotaPoolSummary({ entries, quotaFor, now: fixedNow }: QuotaPool
             {pool.windows.map((window) => {
               const unlimited = window.unlimited ?? 0;
               const exhausted = window.exhausted ?? 0;
+              const blocked = window.blocked ?? 0;
               const anyUnlimited = unlimited > 0;
               const limitedKnown = window.known - unlimited;
               return (
@@ -132,6 +134,7 @@ export function QuotaPoolSummary({ entries, quotaFor, now: fixedNow }: QuotaPool
                         ` · ${t('quota_pool.unlimited_count', { count: unlimited })}`}
                       {exhausted > 0 &&
                         ` · ${t('quota_pool.exhausted_count', { count: exhausted })}`}
+                      {blocked > 0 && ` · ${t('quota_pool.blocked_count', { count: blocked })}`}
                       {(window.entitlement ?? 0) > 0 &&
                         ` · ${t('quota_pool.used_of', {
                           used: Math.round(window.used ?? 0).toLocaleString(i18n.language),

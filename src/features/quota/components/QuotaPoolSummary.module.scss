@@ -252,6 +252,16 @@ strong.unknown {
   background: var(--quota-medium-color);
 }
 
+:global(:root:not([data-theme='dark'])) {
+  .toneHigh {
+    background: color-mix(in srgb, var(--viz-success) 78%, var(--text-primary));
+  }
+
+  .toneMedium {
+    background: color-mix(in srgb, var(--quota-medium-color) 78%, var(--text-primary));
+  }
+}
+
 .toneLow {
   background: var(--viz-failure);
 }

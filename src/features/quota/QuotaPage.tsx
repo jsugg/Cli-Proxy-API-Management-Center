@@ -253,6 +253,19 @@ export function QuotaPage() {
     () => paginate(sortedEntries, page, QUOTA_PAGE_SIZE),
     [sortedEntries, page]
   );
+  // The attention filter only narrows the view: automatic and "Refresh all" reads keep
+  // working on the page the unfiltered grid would show.
+  const loaderItems = useMemo(
+    () =>
+      attentionOnly
+        ? paginate(
+            sortQuotaEntries(searchedEntries, sortMode, resolveNextRecovery),
+            page,
+            QUOTA_PAGE_SIZE
+          ).pageItems
+        : pageItems,
+    [attentionOnly, searchedEntries, sortMode, resolveNextRecovery, page, pageItems]
+  );
 
   const handleTabChange = useCallback((next: string) => {
     setTab(next as QuotaTabId);
@@ -367,12 +380,12 @@ export function QuotaPage() {
         disableControls
       )
     ) {
-      void loadQuota(pageItems);
+      void loadQuota(loaderItems);
     }
-  }, [disableControls, error, filesGeneration, loading, loadQuota, pageItems, sessionGeneration]);
+  }, [disableControls, error, filesGeneration, loading, loadQuota, loaderItems, sessionGeneration]);
 
   useDevinQuotaAutoLoad(
-    pageItems,
+    loaderItems,
     disableControls ||
       loading ||
       batchLoading ||
@@ -382,7 +395,7 @@ export function QuotaPage() {
   );
 
   useQuotaAutoRevalidate(
-    pageItems,
+    loaderItems,
     disableControls ||
       loading ||
       batchLoading ||

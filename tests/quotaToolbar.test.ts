@@ -39,3 +39,14 @@ describe('quota provider tabs', () => {
     );
   });
 });
+
+describe('quota attention filter', () => {
+  test('filters the grid to failed reads and clears itself when none remain', () => {
+    expect(source).toContain(
+      "searchedEntries.filter((entry) => getQuota(entry)?.status === 'error')"
+    );
+    expect(source).toContain('if (attentionOnly && attentionCount === 0) setAttentionOnly(false);');
+    expect(source).toContain('onToggleAttention={toggleAttention}');
+    expect(source).toContain("t('quota_management.attention_clear')");
+  });
+});

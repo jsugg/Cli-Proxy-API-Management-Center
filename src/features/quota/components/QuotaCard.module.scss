@@ -336,7 +336,9 @@
 
 /* Spending a reset is a different act from re-reading quota: dashed edge, distinct icon. */
 .actionPillReset {
-  border-style: dashed;
+  border-color: color-mix(in srgb, var(--quota-medium-color) 45%, var(--border-color));
+  background: color-mix(in srgb, var(--quota-medium-color) 9%, transparent);
+  color: var(--text-primary);
 }
 
 @media (hover: hover) and (pointer: fine) {

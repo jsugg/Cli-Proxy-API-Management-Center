@@ -28,11 +28,19 @@
 }
 
 .quotaModel {
+  flex: 1 1 auto;
   min-width: 0;
   font-size: 12.5px;
   font-weight: 600;
   color: var(--text-secondary);
-  @include text-ellipsis;
+  overflow-wrap: break-word;
+}
+
+/* Label and figures share a line; a long label wraps and the figures follow at the left edge
+ * rather than truncating the label. */
+.quotaRowHeader {
+  flex-wrap: wrap;
+  row-gap: 2px;
 }
 
 /* The extra-usage state describes this label, not the credential. */
@@ -71,15 +79,17 @@
 }
 
 /* 遥测：mono + 等宽数字，刷新时数字不跳位 */
+/* Figures use the text face with tabular digits, like the pool summary and history; monospace
+ * stays for identifiers. */
 .quotaMeta {
   display: inline-flex;
   align-items: baseline;
   gap: 7px;
   flex-shrink: 0;
-  font-family: $font-mono;
-  font-size: 11.5px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.01em;
+  flex-wrap: wrap;
 }
 
 /* 百分比穿墨色而非填充色 —— 文字不承担状态编码，颜色留给水位条 */
@@ -97,6 +107,9 @@
    so the two spans stay independently styleable (the relative half turns
    warning-coloured when this is the row that recovers first). */
 .quotaResetRelative {
+  /* A steady countdown width keeps the percentages above and below in one column. */
+  display: inline-block;
+  min-width: 10.5ch;
   color: var(--text-secondary);
 
   &::before {
@@ -113,7 +126,7 @@
 
 .quotaAmount {
   font-family: $font-mono;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: var(--text-secondary);
@@ -137,6 +150,18 @@
   border-radius: $radius-full;
   background: color-mix(in srgb, var(--text-primary) 8%, transparent);
   overflow: hidden;
+}
+
+/* Light themes: fills darkened to at least 3:1 against the card so level never rests on a
+ * faint tint alone. Dark keeps the theme hues, which already clear 3:1. */
+:global(:root:not([data-theme='dark'])) {
+  .quotaBarFillHigh {
+    background: color-mix(in srgb, var(--viz-success) 78%, var(--text-primary));
+  }
+
+  .quotaBarFillMedium {
+    background: color-mix(in srgb, var(--quota-medium-color) 78%, var(--text-primary));
+  }
 }
 
 /* An exhausted limit tints the whole track so 0% never looks like missing data. */
@@ -225,26 +250,6 @@
     font-size: 12px;
   }
 
-  /* Label and figures share a line; long labels wrap and push the figures under them. */
-  .quotaRowHeader {
-    flex-wrap: wrap;
-    row-gap: 2px;
-  }
-
-  .quotaModel {
-    flex: 1 1 auto;
-    white-space: normal;
-    overflow: visible;
-    text-overflow: clip;
-    overflow-wrap: break-word;
-  }
-
-  /* No auto margin: when the figures wrap under a long label they start at the left edge. */
-  .quotaMeta {
-    flex-wrap: wrap;
-    row-gap: 0;
-  }
-
   /* With a countdown present, the absolute instant is redundant on a phone (it stays in the title). */
   .quotaReset:has(+ .quotaResetRelative) {
     display: none;
@@ -271,6 +276,7 @@
   /* A glance row is only a name and a percent: keep it on one line on phones too. */
   .quotaRowHeader {
     flex-direction: row;
+    flex-wrap: nowrap;
     align-items: baseline;
   }
 
@@ -301,6 +307,16 @@
 .codexPlan .codexPlanLabel,
 .codexResetCredits .codexResetCreditLabel {
   color: var(--text-secondary);
+}
+
+/* The plan badge's glow extends past its box; keep it off the "Plan" label. */
+.codexPlanItem[data-quota-plan] > .codexPlanLabel {
+  margin-right: 6px;
+}
+
+/* On this page the reset bank follows the limit meters, like Claude's extra usage. */
+.codexResetCredits {
+  order: 1;
 }
 
 .codexResetCredits > .codexResetCreditLabel {

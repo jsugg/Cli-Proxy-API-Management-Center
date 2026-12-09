@@ -86,9 +86,14 @@ export function QuotaHeader(props: QuotaHeaderProps) {
           className={styles.primaryAction}
           onClick={onRefreshAll}
           disabled={disableControls || refreshing}
+          aria-busy={refreshing}
         >
           <IconRefreshCw size={14} className={refreshing ? styles.spinning : undefined} />
-          {t('quota_management.refresh_all_credentials')}
+          {t(
+            refreshing
+              ? 'quota_management.refreshing_all_credentials'
+              : 'quota_management.refresh_all_credentials'
+          )}
         </button>
       </div>
     </header>

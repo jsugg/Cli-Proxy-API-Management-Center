@@ -233,7 +233,9 @@ export function QuotaHistoryView({
                   <dd>
                     {forecast && analysis.exhaustionAt !== null
                       ? formatTime(analysis.exhaustionAt)
-                      : t('quota_pool.unknown')}
+                      : forecast
+                        ? t('quota_history.exhaustion_beyond', { time: formatTime(forecast.endAt) })
+                        : t('quota_pool.unknown')}
                   </dd>
                 </div>
               </dl>

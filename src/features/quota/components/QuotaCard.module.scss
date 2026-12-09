@@ -160,7 +160,7 @@
   border: 1px dashed var(--border-color);
   border-radius: 10px;
   background: none;
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
   transition:
     transform var(--dur-press, 160ms) var(--ease-out-strong, ease-out),
     border-color var(--dur-hover, 200ms) var(--ease-out-strong, ease-out),
@@ -290,7 +290,7 @@
 .freshness {
   margin-right: auto;
   font-size: 11px;
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
 
@@ -335,6 +335,36 @@
     border-color: var(--border-hover);
     background: color-mix(in srgb, var(--bg-tertiary) 55%, transparent);
     color: var(--text-primary);
+  }
+}
+
+@media (pointer: coarse) {
+  .actionPill {
+    min-height: 44px;
+    padding: 8px 14px;
+    font-size: 12.5px;
+  }
+
+  .glanceToggle {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+@include mobile {
+  .actionRow {
+    gap: 8px;
+  }
+
+  /* Freshness gets its own line; actions share the row evenly instead of wrapping ragged. */
+  .freshness {
+    flex: 1 0 100%;
+  }
+
+  .actionPill {
+    flex: 1 1 0;
+    justify-content: center;
+    min-width: 0;
   }
 }
 

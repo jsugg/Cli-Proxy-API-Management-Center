@@ -1,3 +1,5 @@
+@use '../../../styles/mixins' as *;
+
 .panel {
   padding: 18px;
   border: 1px solid var(--border-color);
@@ -25,6 +27,41 @@
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+/* Bare status lines (loading, unsupported, empty) read as quiet notes, not body copy. */
+.panel > p[role] {
+  margin: 14px 0 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+@include mobile {
+  .panel {
+    padding: 14px;
+  }
+
+  .controls {
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+
+    > :first-child {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    > button {
+      flex: none;
+      white-space: nowrap;
+    }
+  }
+}
+
+@media (pointer: coarse) {
+  .controls button {
+    min-height: 44px;
+  }
 }
 .note {
   font-size: 12px;

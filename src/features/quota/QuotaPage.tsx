@@ -490,16 +490,13 @@ export function QuotaPage() {
                 size="sm"
               />
             </div>
-            <CardLayoutSwitch value={layout} onChange={handleLayoutChange} />
+            <CardLayoutSwitch
+              className={styles.layoutSwitch}
+              value={layout}
+              onChange={handleLayoutChange}
+            />
           </div>
         </div>
-
-        <QuotaHistoryPanel
-          enabled={true}
-          provider={tab === 'all' ? undefined : tab}
-          entries={filesGeneration === sessionGeneration ? entries : []}
-          showEmails={showEmails}
-        />
 
         {error && (
           <div className={styles.errorBanner} role="alert">
@@ -582,6 +579,14 @@ export function QuotaPage() {
             </Button>
           </div>
         )}
+
+        {/* Recorded history analyses the accounts above, so it follows the cards. */}
+        <QuotaHistoryPanel
+          enabled={true}
+          provider={tab === 'all' ? undefined : tab}
+          entries={filesGeneration === sessionGeneration ? entries : []}
+          showEmails={showEmails}
+        />
 
         {/* 时间线只比较当前页凭证，避免大量凭证一次性生成无界泳道。 */}
         <QuotaTimeline

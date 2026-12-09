@@ -100,6 +100,7 @@
     "reset_unknown": "Sonraki sıfırlama bilinmiyor",
     "next_reset": "Sonraki sıfırlama {{time}}",
     "period": "{{hours}} saat",
+    "period_days": "{{days}} gün",
     "show_emails": "E-postaları göster",
     "hide_emails": "E-postaları gizle",
     "explanation": "Tüm etkin kimlik bilgilerinde her sınır ve dönem için kalan hesap yüzdelerinin ağırlıksız ortalamasıdır, token kapasitesi değildir. Planlar ağırlıklandırılmaz. Bilinmeyen, başarısız, sıfırlama zamanı geçmiş veya 15 dakikadan eski gözlemler dışlanır. Güncellemek için hesapları yenileyin. GitHub Copilot sınırsız koltukları ayrı sayar ve GitHub bildirdiğinde aylık istek sayılarını toplar.",
@@ -108,7 +109,9 @@
     "unlimited_count": "{{count}} sınırsız",
     "exhausted_count": "{{count}} tükendi",
     "blocked_count": "{{count}} haftalık limit nedeniyle engelli",
-    "used_of": "{{used}}/{{entitlement}} kullanıldı"
+    "used_of": "{{used}}/{{entitlement}} kullanıldı",
+    "how_calculated": "Bu değerler nasıl hesaplanır",
+    "checking": "Kontrol ediliyor…"
   },
   "common": {
     "login": "Giriş",

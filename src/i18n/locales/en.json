@@ -100,6 +100,7 @@
     "reset_unknown": "Next reset unknown",
     "next_reset": "Next reset {{time}}",
     "period": "{{hours}}h",
+    "period_days": "{{days}}d",
     "show_emails": "Show emails",
     "hide_emails": "Hide emails",
     "explanation": "Unweighted mean of remaining account percentages per limit and window, across all enabled credentials, not token capacity. Plans are not weighted. Coverage excludes unknown, failed, reset-past and older-than-15-minute observations. Refresh accounts to update. GitHub Copilot counts unlimited seats separately and sums monthly request counts where GitHub reports them.",
@@ -108,7 +109,9 @@
     "unlimited_count": "{{count}} unlimited",
     "exhausted_count": "{{count}} exhausted",
     "blocked_count": "{{count}} blocked by weekly limit",
-    "used_of": "{{used}}/{{entitlement}} used"
+    "used_of": "{{used}}/{{entitlement}} used",
+    "how_calculated": "How these figures are calculated",
+    "checking": "Checking…"
   },
   "common": {
     "login": "Login",

@@ -18,6 +18,7 @@ import { buildHistoryPlot } from './plot';
 import { historyLimitLabel, historyProviderLabel } from './labels';
 import type { QuotaHistoryState } from './session';
 import styles from './QuotaHistoryView.module.scss';
+import { formatQuotaPeriod } from '../components/quotaPeriod';
 
 export const HISTORY_RANGE_HOURS = [6, 24, 72, 168] as const;
 
@@ -112,7 +113,7 @@ export function QuotaHistoryView({
     `${historyProviderLabel(t, item.provider)} · ${accountLabel(item, entries, labelForFile)} · ${historyLimitLabel(t, item.provider, item.limitId)} · ${
       item.periodSeconds === null
         ? t('quota_history.period_unknown')
-        : t('quota_pool.period', { hours: item.periodSeconds / 3600 })
+        : formatQuotaPeriod(t, item.periodSeconds / 3600)
     }`;
   const ready = connected && state.status === 'ready';
   const reason = collectorError ? 'collector_error' : collectorStale ? 'stale' : analysis.reason;

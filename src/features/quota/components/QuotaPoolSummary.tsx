@@ -1,11 +1,19 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuotaStore } from '@/stores/useQuotaStore';
+import { useThemeStore } from '@/stores';
 import { useNow } from '@/hooks/useNow';
 import { formatRelativeInstant } from '@/utils/quota';
+import {
+  getAuthFileIcon,
+  getThemeSurfaceIconBackground,
+  isThemeSurfaceIconProvider,
+} from '@/features/authFiles/constants';
 import type { QuotaFileEntry } from '../logic';
 import type { QuotaCardState } from '../providers';
 import { buildQuotaPools, type QuotaPool, type QuotaPoolWindowMemory } from '../pool';
+import { QUOTA_PROGRESS_HIGH_THRESHOLD, QUOTA_PROGRESS_MEDIUM_THRESHOLD } from './QuotaMeter';
+import { formatQuotaPeriod } from './quotaPeriod';
 import styles from './QuotaPoolSummary.module.scss';
 
 const POOL_TITLES: Record<QuotaPool['provider'], string> = {
@@ -15,6 +23,16 @@ const POOL_TITLES: Record<QuotaPool['provider'], string> = {
   antigravity: 'Antigravity',
 };
 
+// These labels already name their window ("5-hour limit", "Weekly limit"), so a period suffix repeats it.
+const PERIOD_NAMED_LABEL = /^(claude_quota\.(five_hour|seven_day)|codex_quota\.[a-z_]*window)/;
+
+const toneFor = (percent: number) =>
+  percent >= QUOTA_PROGRESS_HIGH_THRESHOLD
+    ? styles.toneHigh
+    : percent >= QUOTA_PROGRESS_MEDIUM_THRESHOLD
+      ? styles.toneMedium
+      : styles.toneLow;
+
 interface QuotaPoolSummaryProps {
   entries: readonly QuotaFileEntry[];
   quotaFor: (entry: QuotaFileEntry) => QuotaCardState | undefined;
@@ -23,6 +41,8 @@ interface QuotaPoolSummaryProps {
 
 export function QuotaPoolSummary({ entries, quotaFor, now: fixedNow }: QuotaPoolSummaryProps) {
   const { t, i18n } = useTranslation();
+  const resolvedTheme = useThemeStore((state) => state.resolvedTheme);
+  const titleId = useId();
   const tick = useNow(fixedNow === undefined);
   const [receiptTime, setReceiptTime] = useState(0);
   // A response can arrive after the shared clock's last minute tick.
@@ -43,6 +63,14 @@ export function QuotaPoolSummary({ entries, quotaFor, now: fixedNow }: QuotaPool
       ),
     [entries, quotaFor, now, remembered, session]
   );
+  const checking = useMemo(() => {
+    const providers = new Set<QuotaPool['provider']>();
+    for (const entry of entries) {
+      if (entry.file.disabled || quotaFor(entry)?.status !== 'loading') continue;
+      providers.add(entry.type as QuotaPool['provider']);
+    }
+    return providers;
+  }, [entries, quotaFor]);
   useEffect(() => {
     setRemembered((previous) => {
       const windows = previous.session === session ? { ...previous.windows } : {};
@@ -73,91 +101,133 @@ export function QuotaPoolSummary({ entries, quotaFor, now: fixedNow }: QuotaPool
   }, [entries, quotaFor, pools, session]);
   if (!pools.length) return null;
   return (
-    <section aria-label={t('quota_pool.title')}>
-      <div className={styles.grid}>
-        {pools.map((pool) => (
-          <article className={styles.card} key={pool.provider}>
-            <header className={styles.heading}>
-              <h2>{POOL_TITLES[pool.provider]}</h2>
-              <span>
-                {t('quota_pool.accounts', { count: pool.total })}
-                {!!pool.unavailable &&
-                  ` · ${t('quota_pool.unavailable_count', { count: pool.unavailable })}`}
-              </span>
-            </header>
-            {pool.windows.map((window) => {
-              const unlimited = window.unlimited ?? 0;
-              const exhausted = window.exhausted ?? 0;
-              const blocked = window.blocked ?? 0;
-              const anyUnlimited = unlimited > 0;
-              const limitedKnown = window.known - unlimited;
-              return (
-                <div
-                  className={styles.limit}
-                  key={JSON.stringify([window.id, window.periodHours])}
-                  data-pool-window={window.id}
-                >
-                  <div className={styles.heading}>
-                    <span>
-                      {/* Translate at render time so a language switch relabels loaded rows. */}
-                      {window.labelKey
-                        ? t(window.labelKey, window.labelParams)
-                        : window.label || window.id}
-                      {window.periodHours !== null &&
-                        ` · ${t('quota_pool.period', { hours: window.periodHours })}`}
-                      {window.periodHours === null &&
-                        window.periodKey &&
-                        ` · ${t(window.periodKey)}`}
-                    </span>
-                    <strong>
-                      {anyUnlimited
-                        ? t('quota_pool.unlimited')
-                        : window.remainingPercent === null
-                          ? t('quota_pool.unknown')
-                          : pool.provider === 'copilot'
-                            ? t('copilot_quota.remaining', {
-                                percent: Math.round(window.remainingPercent),
-                              })
-                            : `${Math.round(window.remainingPercent)}%`}
-                    </strong>
-                  </div>
-                  <div className={styles.track} aria-hidden="true">
-                    {(anyUnlimited || window.remainingPercent !== null) && (
-                      <span style={{ width: `${anyUnlimited ? 100 : window.remainingPercent}%` }} />
-                    )}
-                  </div>
-                  <div className={styles.meta}>
-                    <span>
-                      {t('quota_pool.coverage', { known: window.known, total: pool.total })}
-                      {unlimited > 0 &&
-                        limitedKnown > 0 &&
-                        ` · ${t('quota_pool.unlimited_count', { count: unlimited })}`}
-                      {exhausted > 0 &&
-                        ` · ${t('quota_pool.exhausted_count', { count: exhausted })}`}
-                      {blocked > 0 && ` · ${t('quota_pool.blocked_count', { count: blocked })}`}
-                      {(window.entitlement ?? 0) > 0 &&
-                        ` · ${t('quota_pool.used_of', {
-                          used: Math.round(window.used ?? 0).toLocaleString(i18n.language),
-                          entitlement: Math.round(window.entitlement ?? 0).toLocaleString(
-                            i18n.language
-                          ),
-                        })}`}
-                    </span>
-                    <span>
-                      {window.nextResetAtMs === null
-                        ? t('quota_pool.reset_unknown')
-                        : t('quota_pool.next_reset', {
-                            time: formatRelativeInstant(window.nextResetAtMs, now, i18n.language),
-                          })}
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </article>
-        ))}
+    <section className={styles.section} aria-labelledby={titleId}>
+      <div className={styles.sectionHead}>
+        <h2 id={titleId} className={styles.sectionTitle}>
+          {t('quota_pool.title')}
+        </h2>
+        <details className={styles.explainer}>
+          <summary>{t('quota_pool.how_calculated')}</summary>
+          <p className={styles.note}>{t('quota_pool.explanation')}</p>
+        </details>
       </div>
-      <p className={styles.note}>{t('quota_pool.explanation')}</p>
+      <div className={styles.grid}>
+        {pools.map((pool) => {
+          const iconSrc = getAuthFileIcon(pool.provider, resolvedTheme);
+          const poolChecking = checking.has(pool.provider);
+          return (
+            <article className={styles.card} key={pool.provider}>
+              <header className={styles.cardHead}>
+                <span
+                  className={styles.iconWrap}
+                  aria-hidden="true"
+                  style={
+                    isThemeSurfaceIconProvider(pool.provider)
+                      ? { background: getThemeSurfaceIconBackground(resolvedTheme) }
+                      : undefined
+                  }
+                >
+                  {iconSrc && <img src={iconSrc} alt="" />}
+                </span>
+                <h3>{POOL_TITLES[pool.provider]}</h3>
+                <span className={styles.count}>
+                  {t('quota_pool.accounts', { count: pool.total })}
+                  {!!pool.unavailable && (
+                    <span className={styles.countWarn}>
+                      {` · ${t('quota_pool.unavailable_count', { count: pool.unavailable })}`}
+                    </span>
+                  )}
+                </span>
+              </header>
+              {pool.windows.map((window) => {
+                const unlimited = window.unlimited ?? 0;
+                const exhausted = window.exhausted ?? 0;
+                const blocked = window.blocked ?? 0;
+                const anyUnlimited = unlimited > 0;
+                const limitedKnown = window.known - unlimited;
+                const percent = anyUnlimited ? 100 : window.remainingPercent;
+                const showPeriod = !(window.labelKey && PERIOD_NAMED_LABEL.test(window.labelKey));
+                const pending = percent === null && poolChecking;
+                return (
+                  <div
+                    className={styles.limit}
+                    key={JSON.stringify([window.id, window.periodHours])}
+                    data-pool-window={window.id}
+                  >
+                    <div className={styles.limitHead}>
+                      <span className={styles.limitLabel}>
+                        {/* Translate at render time so a language switch relabels loaded rows. */}
+                        {window.labelKey
+                          ? t(window.labelKey, window.labelParams)
+                          : window.label || window.id}
+                        {showPeriod && window.periodHours !== null && (
+                          <span className={styles.period}>
+                            {` · ${formatQuotaPeriod(t, window.periodHours)}`}
+                          </span>
+                        )}
+                        {showPeriod && window.periodHours === null && window.periodKey && (
+                          <span className={styles.period}>{` · ${t(window.periodKey)}`}</span>
+                        )}
+                      </span>
+                      {pending ? (
+                        <span className={styles.pending}>{t('quota_pool.checking')}</span>
+                      ) : (
+                        <strong className={percent === null ? styles.unknown : undefined}>
+                          {anyUnlimited
+                            ? t('quota_pool.unlimited')
+                            : window.remainingPercent === null
+                              ? t('quota_pool.unknown')
+                              : pool.provider === 'copilot'
+                                ? t('copilot_quota.remaining', {
+                                    percent: Math.round(window.remainingPercent),
+                                  })
+                                : `${Math.round(window.remainingPercent)}%`}
+                        </strong>
+                      )}
+                    </div>
+                    <div
+                      className={pending ? `${styles.track} ${styles.trackPending}` : styles.track}
+                      aria-hidden="true"
+                    >
+                      {percent !== null && (
+                        <span
+                          className={anyUnlimited ? styles.toneHigh : toneFor(percent)}
+                          style={{ width: `${percent}%` }}
+                        />
+                      )}
+                    </div>
+                    <div className={styles.meta}>
+                      <span>
+                        {t('quota_pool.coverage', { known: window.known, total: pool.total })}
+                        {unlimited > 0 &&
+                          limitedKnown > 0 &&
+                          ` · ${t('quota_pool.unlimited_count', { count: unlimited })}`}
+                        {exhausted > 0 &&
+                          ` · ${t('quota_pool.exhausted_count', { count: exhausted })}`}
+                        {blocked > 0 && ` · ${t('quota_pool.blocked_count', { count: blocked })}`}
+                        {(window.entitlement ?? 0) > 0 &&
+                          ` · ${t('quota_pool.used_of', {
+                            used: Math.round(window.used ?? 0).toLocaleString(i18n.language),
+                            entitlement: Math.round(window.entitlement ?? 0).toLocaleString(
+                              i18n.language
+                            ),
+                          })}`}
+                      </span>
+                      <span className={styles.reset}>
+                        {window.nextResetAtMs === null
+                          ? t('quota_pool.reset_unknown')
+                          : t('quota_pool.next_reset', {
+                              time: formatRelativeInstant(window.nextResetAtMs, now, i18n.language),
+                            })}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </article>
+          );
+        })}
+      </div>
     </section>
   );
 }

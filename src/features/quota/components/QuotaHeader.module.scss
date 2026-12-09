@@ -61,15 +61,15 @@
 }
 
 .metaLoaded {
-  color: var(--viz-success);
+  color: color-mix(in srgb, var(--viz-success) 62%, var(--text-primary));
 }
 
 .metaMuted {
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
 }
 
 .metaAttention {
-  color: var(--viz-failure);
+  color: color-mix(in srgb, var(--viz-failure) 82%, var(--text-primary));
 }
 
 /* ---------- 动作区 ---------- */
@@ -141,6 +141,13 @@
 
   .actions {
     justify-content: flex-start;
+  }
+}
+
+@media (pointer: coarse) {
+  .primaryAction {
+    min-height: 44px;
+    padding: 12px 20px;
   }
 }
 

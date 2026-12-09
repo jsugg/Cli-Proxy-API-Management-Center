@@ -337,9 +337,50 @@ test('antigravity summary names spent weekly seats and the 5-hour seats they blo
   );
   expect(markup).toContain('Antigravity');
   expect(markup).toContain('3 enabled credentials');
-  expect(markup).toContain('Gemini models · 168h');
+  // The period renders as its own muted span after the group label.
+  expect(markup).toMatch(/Gemini models<span[^>]*> · 7d<\/span>/);
   expect(markup).toContain('30%');
   expect(markup).toContain('3/3 observed · 2 exhausted');
   expect(markup).toContain('3/3 observed · 2 blocked by weekly limit');
   expect(markup).toContain('Next reset in 3d');
+});
+
+test('labels that already name their window drop the redundant period suffix', async () => {
+  await i18n.changeLanguage('en');
+  const markup = renderToStaticMarkup(
+    createElement(QuotaPoolSummary, {
+      entries: [{ type: 'claude' as const, file: { name: 'a' } }],
+      quotaFor: () => ({
+        status: 'success',
+        observedAt: new Date().toISOString(),
+        windows: [
+          {
+            id: 'seven-day',
+            label: 'Weekly limit',
+            labelKey: 'claude_quota.seven_day',
+            usedPercent: 20,
+            periodHours: 168,
+            resetLabel: '',
+          },
+        ],
+      }),
+      now: Date.now(),
+    })
+  );
+  expect(markup).toContain('Weekly limit');
+  expect(markup).not.toContain('168h');
+});
+
+test('a provider still reading shows a pending state instead of Unknown', async () => {
+  await i18n.changeLanguage('en');
+  const markup = renderToStaticMarkup(
+    createElement(QuotaPoolSummary, {
+      entries: [{ type: 'codex' as const, file: { name: 'a' } }],
+      quotaFor: () => ({ status: 'loading' }),
+      now: Date.now(),
+    })
+  );
+  expect(markup).toContain('Checking…');
+  expect(markup).not.toContain('Unknown');
+  expect(markup).toContain('How these figures are calculated');
 });

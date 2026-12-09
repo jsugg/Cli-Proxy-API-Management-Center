@@ -384,3 +384,52 @@ test('a provider still reading shows a pending state instead of Unknown', async 
   expect(markup).not.toContain('Unknown');
   expect(markup).toContain('How these figures are calculated');
 });
+
+test('a figure from under half the accounts is marked thin', async () => {
+  await i18n.changeLanguage('en');
+  const now = Date.now();
+  const markup = renderToStaticMarkup(
+    createElement(QuotaPoolSummary, {
+      entries: ['a', 'b', 'c'].map((name) => ({ type: 'claude' as const, file: { name } })),
+      quotaFor: (entry: { file: { name: string } }) =>
+        entry.file.name === 'a'
+          ? {
+              status: 'success',
+              observedAt: new Date(now).toISOString(),
+              windows: [
+                {
+                  id: 'seven-day',
+                  label: 'Weekly limit',
+                  labelKey: 'claude_quota.seven_day',
+                  usedPercent: 20,
+                  periodHours: 168,
+                  resetAtMs: now + 3_600_000,
+                  resetLabel: '',
+                },
+              ],
+            }
+          : { status: 'error', error: 'failed' },
+      now,
+    })
+  );
+  expect(markup).toContain('data-thin=""');
+  expect(markup).toContain('1/3 observed');
+});
+
+test('a provider waiting for its turn reads as checking while other reads run', async () => {
+  await i18n.changeLanguage('en');
+  const markup = renderToStaticMarkup(
+    createElement(QuotaPoolSummary, {
+      entries: [
+        { type: 'claude' as const, file: { name: 'a' } },
+        { type: 'copilot' as const, file: { name: 'b', type: 'copilot' } },
+      ],
+      quotaFor: (entry: { type: string }) =>
+        entry.type === 'claude' ? { status: 'loading' } : undefined,
+      now: Date.now(),
+    })
+  );
+  expect(markup).not.toContain('Unknown');
+  expect(markup).not.toContain('Next reset unknown');
+  expect(markup.match(/Checking…/g)?.length).toBeGreaterThanOrEqual(2);
+});

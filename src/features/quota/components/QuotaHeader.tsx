@@ -7,6 +7,9 @@ export type QuotaHeaderProps = {
   totalCount: number;
   loadedCount: number;
   attentionCount: number;
+  /** True while the grid shows only the accounts that need attention. */
+  attentionActive?: boolean;
+  onToggleAttention?: () => void;
   refreshing: boolean;
   disableControls: boolean;
   onRefreshAll: () => void;
@@ -20,8 +23,16 @@ export type QuotaHeaderProps = {
  * （标题 0ms → meta 70ms → 动作 140ms → tabs 210ms）。
  */
 export function QuotaHeader(props: QuotaHeaderProps) {
-  const { totalCount, loadedCount, attentionCount, refreshing, disableControls, onRefreshAll } =
-    props;
+  const {
+    totalCount,
+    loadedCount,
+    attentionCount,
+    attentionActive = false,
+    onToggleAttention,
+    refreshing,
+    disableControls,
+    onRefreshAll,
+  } = props;
   const { t } = useTranslation();
   // 批量结果陆续落地时，「已加载」是页面上唯一滚动的数字
   const displayLoadedCount = useCountUp(loadedCount);
@@ -50,9 +61,21 @@ export function QuotaHeader(props: QuotaHeaderProps) {
               <span className={styles.metaDot} aria-hidden="true">
                 ·
               </span>
-              <span className={styles.metaAttention}>
-                {t('quota_management.meta_attention', { count: attentionCount })}
-              </span>
+              {onToggleAttention ? (
+                <button
+                  type="button"
+                  className={`${styles.metaAttention} ${styles.metaAttentionButton}`}
+                  aria-pressed={attentionActive}
+                  title={t('quota_management.attention_show')}
+                  onClick={onToggleAttention}
+                >
+                  {t('quota_management.meta_attention', { count: attentionCount })}
+                </button>
+              ) : (
+                <span className={styles.metaAttention}>
+                  {t('quota_management.meta_attention', { count: attentionCount })}
+                </span>
+              )}
             </span>
           )}
         </p>

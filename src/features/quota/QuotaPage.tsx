@@ -90,6 +90,8 @@ export function QuotaPage() {
   );
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
+  // Narrow the grid to accounts whose last read failed; set from the header's attention count.
+  const [attentionOnly, setAttentionOnly] = useState(false);
   const [showEmails, setShowEmails] = useState(false);
   const [layout, setLayout] = useState<CardLayout>(() => readCardLayout(QUOTA_CARD_LAYOUT_KEY));
   // Compact cards the user opened to full size; not persisted.
@@ -221,9 +223,16 @@ export function QuotaPage() {
       ),
     [entries]
   );
-  const filteredEntries = useMemo(
+  const searchedEntries = useMemo(
     () => filterEntriesBySearch(filterEntriesByTab(entries, tab), search),
     [entries, tab, search]
+  );
+  const filteredEntries = useMemo(
+    () =>
+      attentionOnly
+        ? searchedEntries.filter((entry) => getQuota(entry)?.status === 'error')
+        : searchedEntries,
+    [attentionOnly, searchedEntries, getQuota]
   );
   const handleSearchChange = useCallback((value: string) => {
     setSearch(value);
@@ -249,6 +258,11 @@ export function QuotaPage() {
     setTab(next as QuotaTabId);
     setPage(1);
     writeQuotaUiState({ tab: next as QuotaTabId });
+  }, []);
+
+  const toggleAttention = useCallback(() => {
+    setAttentionOnly((value) => !value);
+    setPage(1);
   }, []);
 
   const handleSortModeChange = useCallback((next: string) => {
@@ -307,6 +321,11 @@ export function QuotaPage() {
       });
     });
   }, [entries, error, filesGeneration, loading, sessionGeneration]);
+
+  // Once nothing needs attention the filter would show an empty grid; drop it.
+  useEffect(() => {
+    if (attentionOnly && attentionCount === 0) setAttentionOnly(false);
+  }, [attentionOnly, attentionCount]);
 
   /* ---------- 加载与操作 ---------- */
 
@@ -429,6 +448,8 @@ export function QuotaPage() {
         totalCount={entries.length}
         loadedCount={loadedCount}
         attentionCount={attentionCount}
+        attentionActive={attentionOnly}
+        onToggleAttention={toggleAttention}
         refreshing={loading || batchLoading}
         disableControls={disableControls}
         onRefreshAll={handleRefreshAll}
@@ -502,6 +523,15 @@ export function QuotaPage() {
             />
           </div>
         </div>
+
+        {attentionOnly && (
+          <div className={styles.filterNotice} role="status">
+            <span>{t('quota_management.attention_filter', { count: filteredEntries.length })}</span>
+            <button type="button" className={styles.filterClear} onClick={toggleAttention}>
+              {t('quota_management.attention_clear')}
+            </button>
+          </div>
+        )}
 
         {error && (
           <div className={styles.errorBanner} role="alert">

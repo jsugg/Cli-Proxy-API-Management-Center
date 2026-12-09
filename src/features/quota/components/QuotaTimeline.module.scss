@@ -404,6 +404,17 @@ $lane-width: 210px;
   .axis,
   .lane {
     min-width: 720px;
+    grid-template-columns: 150px 1fr;
+  }
+
+  /* Keep each credential's name in view while its bars scroll sideways. */
+  .axisLabel,
+  .laneHead {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    background: var(--timeline-pin-bg, var(--bg-primary));
+    box-shadow: 1px 0 0 var(--border-color);
   }
 }
 

@@ -30,3 +30,12 @@ describe('quota toolbar presentation contracts', () => {
     expect(styles).toContain('@media (prefers-reduced-motion: reduce)');
   });
 });
+
+describe('quota provider tabs', () => {
+  test('list only providers with credentials, keeping All and the active tab', () => {
+    expect(source).toContain('types={visibleTabIds}');
+    expect(source).toMatch(
+      /TAB_IDS\.filter\(\(id\) => id === 'all' \|\| id === tab \|\| \(tabCounts\[id\] \?\? 0\) > 0\)/
+    );
+  });
+});

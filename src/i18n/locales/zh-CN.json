@@ -75,6 +75,7 @@
     "recorded": "已记录",
     "projected": "预测",
     "assumption": "假设近期速率保持不变，预测截至下次已报告的重置或一小时内，不假设额度补充。单位为每小时百分点，不是令牌或池化容量，也不代表统计置信度。",
+    "method": "估算方法说明",
     "observations": "已记录观测",
     "table_limit": "显示已加载 {{total}} 条中的最新 {{shown}} 条。",
     "observed_at": "观测时间",
@@ -110,7 +111,9 @@
     "blocked_count": "{{count}} 个受每周限额限制",
     "used_of": "已用 {{used}}/{{entitlement}}",
     "how_calculated": "这些数字如何计算",
-    "checking": "查询中…"
+    "checking": "查询中…",
+    "failed_count": "{{count}} 个读取失败",
+    "stale_count": "{{count}} 个已过时"
   },
   "common": {
     "login": "登录",
@@ -1799,6 +1802,9 @@
     "meta_credentials": "{{count}} 个凭证",
     "meta_loaded": "{{count}} 个已加载",
     "meta_attention": "{{count}} 个需关注",
+    "attention_show": "只显示这些账号",
+    "attention_filter": "仅显示上次读取失败的账号（{{count}}）",
+    "attention_clear": "显示全部账号",
     "empty_title": "暂无可查额度的凭证",
     "empty_desc": "接入 Antigravity、Claude、Codex、xAI 或 Kimi 凭证后即可在此查看额度。",
     "windows_title": "配额窗口",

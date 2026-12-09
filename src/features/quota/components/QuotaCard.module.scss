@@ -334,6 +334,11 @@
   }
 }
 
+/* Spending a reset is a different act from re-reading quota: dashed edge, distinct icon. */
+.actionPillReset {
+  border-style: dashed;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .actionPill:hover:not(:disabled) {
     border-color: var(--border-hover);

@@ -75,6 +75,7 @@
     "recorded": "Kaydedilen",
     "projected": "Tahmin",
     "assumption": "Son hızın sabit kaldığı varsayılır. Tahmin sonraki bildirilen sıfırlamada veya en geç bir saat içinde biter; yeniden dolum varsayılmaz. Birim saat başına yüzde puanıdır, token veya havuz kapasitesi değildir. İstatistiksel güven tahmini değildir.",
+    "method": "Bu tahmin nasıl yapılır",
     "observations": "Kaydedilen gözlemler",
     "table_limit": "Yüklenen {{total}} gözlemin son {{shown}} tanesi gösteriliyor.",
     "observed_at": "Gözlem zamanı",
@@ -111,7 +112,9 @@
     "blocked_count": "{{count}} haftalık limit nedeniyle engelli",
     "used_of": "{{used}}/{{entitlement}} kullanıldı",
     "how_calculated": "Bu değerler nasıl hesaplanır",
-    "checking": "Kontrol ediliyor…"
+    "checking": "Kontrol ediliyor…",
+    "failed_count": "{{count}} başarısız",
+    "stale_count": "{{count}} eski"
   },
   "common": {
     "login": "Giriş",
@@ -1807,6 +1810,9 @@
     "meta_credentials": "{{count}} Kimlik Bilgisi",
     "meta_loaded": "{{count}} Yüklendi",
     "meta_attention": "{{count}} İlgi Gerekiyor",
+    "attention_show": "Yalnızca bu hesapları göster",
+    "attention_filter": "Son okuması başarısız hesaplar gösteriliyor ({{count}})",
+    "attention_clear": "Tüm hesapları göster",
     "empty_title": "Kota Yeteneği Olan Kimlik Bilgisi Yok",
     "empty_desc": "Kotasını Burada İzlemek için Bir Antigravity, Claude, Codex, xAI veya Kimi Kimlik Bilgisi Bağla.",
     "windows_title": "Kota Pencereleri",

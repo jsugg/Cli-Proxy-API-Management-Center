@@ -252,11 +252,25 @@
     box-shadow: inset 0 0 0 1px var(--primary-color);
   }
 }
+/* Account on one clipped line, the limit it tracks underneath: never split an identity mid-way. */
 .overviewLabel {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
   font-size: 12px;
   line-height: 1.4;
   color: var(--text-secondary);
-  overflow-wrap: anywhere;
+}
+.overviewAccount {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.overviewLimit {
+  overflow-wrap: break-word;
 }
 .overviewValue {
   font-size: 16px;
@@ -274,6 +288,15 @@
     height: 100%;
     background: var(--primary-color);
   }
+}
+.overviewMeter span.toneHigh {
+  background: var(--viz-success);
+}
+.overviewMeter span.toneMedium {
+  background: var(--quota-medium-color);
+}
+.overviewMeter span.toneLow {
+  background: var(--viz-failure);
 }
 .overviewMeta {
   grid-column: 1 / -1;

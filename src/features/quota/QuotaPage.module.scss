@@ -229,6 +229,44 @@
   }
 }
 
+.filterNotice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 8px 8px 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--viz-failure) 30%, var(--border-color));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--viz-failure) 6%, transparent);
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.filterClear {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+  }
+}
+
+@media (pointer: coarse) {
+  .filterClear {
+    min-height: 44px;
+  }
+}
+
 .errorBanner {
   font-size: 12.5px;
   line-height: 1.5;

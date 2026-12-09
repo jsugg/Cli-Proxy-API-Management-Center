@@ -11,7 +11,13 @@ import {
 } from '@/features/authFiles/constants';
 import type { QuotaFileEntry } from '../logic';
 import type { QuotaCardState } from '../providers';
-import { buildQuotaPools, type QuotaPool, type QuotaPoolWindowMemory } from '../pool';
+import {
+  buildQuotaPools,
+  QUOTA_POOL_MAX_AGE_MS,
+  type QuotaPool,
+  type QuotaPoolWindowMemory,
+} from '../pool';
+import { QUOTA_TAB_ORDER } from '../constants';
 import { QUOTA_PROGRESS_HIGH_THRESHOLD, QUOTA_PROGRESS_MEDIUM_THRESHOLD } from './QuotaMeter';
 import { formatQuotaPeriod } from './quotaPeriod';
 import styles from './QuotaPoolSummary.module.scss';
@@ -53,6 +59,7 @@ export function QuotaPoolSummary({ entries, quotaFor, now: fixedNow }: QuotaPool
     session: number;
     windows: QuotaPoolWindowMemory;
   }>({ session, windows: {} });
+  // Same provider order as the tabs and account cards below.
   const pools = useMemo(
     () =>
       buildQuotaPools(
@@ -60,9 +67,29 @@ export function QuotaPoolSummary({ entries, quotaFor, now: fixedNow }: QuotaPool
         quotaFor,
         now,
         remembered.session === session ? remembered.windows : {}
+      ).sort(
+        (left, right) =>
+          QUOTA_TAB_ORDER.indexOf(left.provider) - QUOTA_TAB_ORDER.indexOf(right.provider)
       ),
     [entries, quotaFor, now, remembered, session]
   );
+  // Why coverage is thin: failed reads and readings too old to pool, per provider.
+  const gaps = useMemo(() => {
+    const result = new Map<string, { failed: number; stale: number }>();
+    for (const entry of entries) {
+      if (entry.file.disabled) continue;
+      const state = quotaFor(entry) as (QuotaCardState & { observedAt?: string }) | undefined;
+      const tally = result.get(entry.type) ?? { failed: 0, stale: 0 };
+      if (state?.status === 'error') tally.failed += 1;
+      else if (state?.status === 'success') {
+        const observedAt = Date.parse(state.observedAt ?? '');
+        if (Number.isFinite(observedAt) && now - observedAt > QUOTA_POOL_MAX_AGE_MS)
+          tally.stale += 1;
+      }
+      result.set(entry.type, tally);
+    }
+    return result;
+  }, [entries, quotaFor, now]);
   // A provider is still being checked while any of its reads is in flight, or while reads are
   // running elsewhere and none of its own has started (the automatic reader works in batches).
   const checking = useMemo(() => {
@@ -148,6 +175,16 @@ export function QuotaPoolSummary({ entries, quotaFor, now: fixedNow }: QuotaPool
                         {` · ${t('quota_pool.unavailable_count', { count: pool.unavailable })}`}
                       </span>
                     )}
+                    {!!gaps.get(pool.provider)?.failed && (
+                      <span className={styles.countFail}>
+                        {` · ${t('quota_pool.failed_count', { count: gaps.get(pool.provider)?.failed })}`}
+                      </span>
+                    )}
+                    {!!gaps.get(pool.provider)?.stale && (
+                      <span className={styles.countWarn}>
+                        {` · ${t('quota_pool.stale_count', { count: gaps.get(pool.provider)?.stale })}`}
+                      </span>
+                    )}
                   </span>
                 </div>
               </header>
@@ -207,37 +244,39 @@ export function QuotaPoolSummary({ entries, quotaFor, now: fixedNow }: QuotaPool
                         />
                       )}
                     </div>
-                    <div className={styles.meta}>
-                      <span>
-                        {t('quota_pool.coverage', { known: window.known, total: pool.total })}
-                        {unlimited > 0 &&
-                          limitedKnown > 0 &&
-                          ` · ${t('quota_pool.unlimited_count', { count: unlimited })}`}
-                        {exhausted > 0 &&
-                          ` · ${t('quota_pool.exhausted_count', { count: exhausted })}`}
-                        {blocked > 0 && ` · ${t('quota_pool.blocked_count', { count: blocked })}`}
-                        {(window.entitlement ?? 0) > 0 &&
-                          ` · ${t('quota_pool.used_of', {
-                            used: Math.round(window.used ?? 0).toLocaleString(i18n.language),
-                            entitlement: Math.round(window.entitlement ?? 0).toLocaleString(
-                              i18n.language
-                            ),
-                          })}`}
-                      </span>
-                      <span className={styles.reset}>
-                        {pending
-                          ? null
-                          : window.nextResetAtMs === null
-                            ? t('quota_pool.reset_unknown')
-                            : t('quota_pool.next_reset', {
-                                time: formatRelativeInstant(
-                                  window.nextResetAtMs,
-                                  now,
-                                  i18n.language
-                                ),
-                              })}
-                      </span>
-                    </div>
+                    {!pending && (
+                      <div className={styles.meta}>
+                        <span>
+                          {t('quota_pool.coverage', { known: window.known, total: pool.total })}
+                          {unlimited > 0 &&
+                            limitedKnown > 0 &&
+                            ` · ${t('quota_pool.unlimited_count', { count: unlimited })}`}
+                          {exhausted > 0 &&
+                            ` · ${t('quota_pool.exhausted_count', { count: exhausted })}`}
+                          {blocked > 0 && ` · ${t('quota_pool.blocked_count', { count: blocked })}`}
+                          {(window.entitlement ?? 0) > 0 &&
+                            ` · ${t('quota_pool.used_of', {
+                              used: Math.round(window.used ?? 0).toLocaleString(i18n.language),
+                              entitlement: Math.round(window.entitlement ?? 0).toLocaleString(
+                                i18n.language
+                              ),
+                            })}`}
+                        </span>
+                        <span className={styles.reset}>
+                          {pending
+                            ? null
+                            : window.nextResetAtMs === null
+                              ? t('quota_pool.reset_unknown')
+                              : t('quota_pool.next_reset', {
+                                  time: formatRelativeInstant(
+                                    window.nextResetAtMs,
+                                    now,
+                                    i18n.language
+                                  ),
+                                })}
+                        </span>
+                      </div>
+                    )}
                   </div>
                 );
               })}

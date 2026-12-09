@@ -147,6 +147,16 @@
   color: var(--text-secondary);
 }
 
+/* Each tally wraps as a unit, never as "1 / out of date". */
+.countFail,
+.countWarn {
+  white-space: nowrap;
+}
+
+.countFail {
+  color: color-mix(in srgb, var(--viz-failure) 78%, var(--text-primary));
+}
+
 .countWarn {
   color: color-mix(in srgb, var(--quota-medium-color) 50%, var(--text-primary));
 }

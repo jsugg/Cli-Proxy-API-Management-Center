@@ -208,6 +208,23 @@
 }
 
 @include mobile {
+  /* Phone-first reading size for the row label and its figures. */
+  .quotaModel {
+    font-size: 14px;
+  }
+
+  .quotaMeta {
+    font-size: 12.5px;
+  }
+
+  .quotaPercent {
+    font-size: 14px;
+  }
+
+  .antigravityQuotaGroupDescription {
+    font-size: 12px;
+  }
+
   /* Label and figures share a line; long labels wrap and push the figures under them. */
   .quotaRowHeader {
     flex-wrap: wrap;
@@ -222,8 +239,10 @@
     overflow-wrap: break-word;
   }
 
+  /* No auto margin: when the figures wrap under a long label they start at the left edge. */
   .quotaMeta {
-    margin-left: auto;
+    flex-wrap: wrap;
+    row-gap: 0;
   }
 
   /* With a countdown present, the absolute instant is redundant on a phone (it stays in the title). */

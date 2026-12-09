@@ -75,6 +75,7 @@
     "recorded": "Recorded",
     "projected": "Projected",
     "assumption": "Projection assumes the recent rate stays constant. It ends at the next reported reset or within one hour, without assuming refills. Units are percentage points per hour, not tokens or pooled capacity. This is not a statistical confidence estimate.",
+    "method": "How this estimate works",
     "observations": "Recorded observations",
     "table_limit": "Showing the latest {{shown}} of {{total}} loaded observations.",
     "observed_at": "Observed at",
@@ -111,7 +112,9 @@
     "blocked_count": "{{count}} blocked by weekly limit",
     "used_of": "{{used}}/{{entitlement}} used",
     "how_calculated": "How these figures are calculated",
-    "checking": "Checking…"
+    "checking": "Checking…",
+    "failed_count": "{{count}} failed",
+    "stale_count": "{{count}} out of date"
   },
   "common": {
     "login": "Login",
@@ -1807,6 +1810,9 @@
     "meta_credentials": "{{count}} credentials",
     "meta_loaded": "{{count}} loaded",
     "meta_attention": "{{count}} need attention",
+    "attention_show": "Show only these accounts",
+    "attention_filter": "Showing accounts whose last read failed ({{count}})",
+    "attention_clear": "Show all accounts",
     "empty_title": "No quota-capable credentials",
     "empty_desc": "Connect an Antigravity, Claude, Codex, xAI, or Kimi credential to track its quota here.",
     "windows_title": "Quota windows",

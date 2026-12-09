@@ -196,9 +196,10 @@ export function QuotaCard(props: QuotaCardProps) {
             <span className={styles.iconFallback}>{typeLabel.slice(0, 1).toUpperCase()}</span>
           )}
         </span>
-        <span className={styles.fileName} title={displayName}>
+        {/* A heading per account lets screen-reader users move card to card. */}
+        <h3 className={styles.fileName} title={displayName}>
           {displayName}
-        </span>
+        </h3>
         {glance !== undefined && (
           <button
             type="button"

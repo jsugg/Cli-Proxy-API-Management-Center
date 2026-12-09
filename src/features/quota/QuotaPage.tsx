@@ -22,7 +22,7 @@ import { StackedColumns } from '@/components/ui/StackedColumns';
 import { readCardLayout, writeCardLayout, type CardLayout } from '@/components/ui/cardLayout';
 import { useHeaderRefresh } from '@/hooks/useHeaderRefresh';
 import { useNow } from '@/hooks/useNow';
-import { useRevealGroup } from '@/hooks/motion';
+import { prefersReducedMotion, useRevealGroup } from '@/hooks/motion';
 import { useAuthStore, useQuotaStore, useThemeStore } from '@/stores';
 import type { AuthFileItem, ResolvedTheme } from '@/types';
 import { createQuotaLabelResolver, getQuotaCacheKey } from '@/utils/quota/identity';
@@ -97,6 +97,13 @@ export function QuotaPage() {
   // Compact cards the user opened to full size; not persisted.
   const [expandedCards, setExpandedCards] = useState<ReadonlySet<string>>(() => new Set());
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const workbenchRef = useRef<HTMLElement>(null);
+  const jumpToAccounts = useCallback(() => {
+    const target = workbenchRef.current;
+    if (!target) return;
+    target.scrollIntoView({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    target.focus({ preventScroll: true });
+  }, []);
   // 页头 + tabs 的入场级联（标题 → meta → 动作 → tabs，级差 70ms）
   const revealRef = useRevealGroup<HTMLDivElement>();
 
@@ -469,10 +476,10 @@ export function QuotaPage() {
       />
 
       {!loading && !error && filesGeneration === sessionGeneration && (
-        <QuotaPoolSummary entries={entries} quotaFor={getQuota} />
+        <QuotaPoolSummary entries={entries} quotaFor={getQuota} onJumpToAccounts={jumpToAccounts} />
       )}
 
-      <section className={styles.workbench}>
+      <section className={styles.workbench} ref={workbenchRef} tabIndex={-1}>
         {/* 提供商导航与搜索工具栏分层，避免不同控件争夺视觉焦点。 */}
         <div className={styles.tabsRow} data-reveal>
           <ProviderTabs
@@ -536,6 +543,8 @@ export function QuotaPage() {
             />
           </div>
         </div>
+
+        <p className={styles.legendNote}>{t('quota_management.percent_legend')}</p>
 
         {attentionOnly && (
           <div className={styles.filterNotice} role="status">

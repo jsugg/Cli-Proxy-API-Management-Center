@@ -113,6 +113,7 @@
     "blocked_count": "{{count}} bị chặn bởi giới hạn tuần",
     "used_of": "đã dùng {{used}}/{{entitlement}}",
     "how_calculated": "Cách tính các số liệu này",
+    "jump_to_accounts": "Đến danh sách tài khoản",
     "checking": "Đang kiểm tra…",
     "failed_count": "{{count}} lỗi",
     "stale_count": "{{count}} đã cũ"
@@ -1740,6 +1741,7 @@
     "attention_show": "Chỉ hiện các tài khoản này",
     "attention_filter": "Đang hiện tài khoản đọc lỗi lần gần nhất ({{count}})",
     "attention_clear": "Hiện tất cả tài khoản",
+    "percent_legend": "Phần trăm là phần còn lại của từng hạn mức; thanh ngắn lại khi hạn mức được dùng.",
     "empty_title": "Không có credential hỗ trợ quota",
     "empty_desc": "Kết nối credential Antigravity, Claude, Codex, xAI hoặc Kimi để theo dõi quota tại đây.",
     "windows_title": "Cửa sổ quota",

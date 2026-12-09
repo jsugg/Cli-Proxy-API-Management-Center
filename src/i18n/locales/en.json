@@ -113,6 +113,7 @@
     "blocked_count": "{{count}} blocked by weekly limit",
     "used_of": "{{used}}/{{entitlement}} used",
     "how_calculated": "How these figures are calculated",
+    "jump_to_accounts": "Go to accounts",
     "checking": "Checking…",
     "failed_count": "{{count}} failed",
     "stale_count": "{{count}} out of date"
@@ -1815,6 +1816,7 @@
     "attention_show": "Show only these accounts",
     "attention_filter": "Showing accounts whose last read failed ({{count}})",
     "attention_clear": "Show all accounts",
+    "percent_legend": "Percentages show what is left in each limit; bars shorten as quota is used.",
     "empty_title": "No quota-capable credentials",
     "empty_desc": "Connect an Antigravity, Claude, Codex, xAI, or Kimi credential to track its quota here.",
     "windows_title": "Quota windows",

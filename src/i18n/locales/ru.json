@@ -112,6 +112,7 @@
     "blocked_count": "{{count}} заблокировано недельным лимитом",
     "used_of": "использовано {{used}}/{{entitlement}}",
     "how_calculated": "Как считаются эти значения",
+    "jump_to_accounts": "К аккаунтам",
     "checking": "Проверка…",
     "failed_count": "ошибок: {{count}}",
     "stale_count": "устарело: {{count}}"
@@ -1827,6 +1828,7 @@
     "attention_show": "Показать только эти аккаунты",
     "attention_filter": "Показаны аккаунты с ошибкой последнего чтения ({{count}})",
     "attention_clear": "Показать все аккаунты",
+    "percent_legend": "Проценты показывают остаток по каждому лимиту; полоса укорачивается по мере расхода.",
     "empty_title": "Нет учётных данных с квотами",
     "empty_desc": "Подключите учётные данные Antigravity, Claude, Codex, xAI или Kimi, чтобы отслеживать квоту здесь.",
     "windows_title": "Окна квот",

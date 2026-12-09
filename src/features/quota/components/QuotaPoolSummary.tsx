@@ -43,9 +43,16 @@ interface QuotaPoolSummaryProps {
   entries: readonly QuotaFileEntry[];
   quotaFor: (entry: QuotaFileEntry) => QuotaCardState | undefined;
   now?: number;
+  /** Phones: skip past the summary to the account cards. */
+  onJumpToAccounts?: () => void;
 }
 
-export function QuotaPoolSummary({ entries, quotaFor, now: fixedNow }: QuotaPoolSummaryProps) {
+export function QuotaPoolSummary({
+  entries,
+  quotaFor,
+  now: fixedNow,
+  onJumpToAccounts,
+}: QuotaPoolSummaryProps) {
   const { t, i18n } = useTranslation();
   const resolvedTheme = useThemeStore((state) => state.resolvedTheme);
   const titleId = useId();
@@ -143,6 +150,11 @@ export function QuotaPoolSummary({ entries, quotaFor, now: fixedNow }: QuotaPool
         <h2 id={titleId} className={styles.sectionTitle}>
           {t('quota_pool.title')}
         </h2>
+        {onJumpToAccounts && (
+          <button type="button" className={styles.jumpLink} onClick={onJumpToAccounts}>
+            {t('quota_pool.jump_to_accounts')}
+          </button>
+        )}
         <details className={styles.explainer}>
           <summary>{t('quota_pool.how_calculated')}</summary>
           <p className={styles.note}>{t('quota_pool.explanation')}</p>
@@ -169,7 +181,9 @@ export function QuotaPoolSummary({ entries, quotaFor, now: fixedNow }: QuotaPool
                 <div className={styles.cardTitle}>
                   <h3>{POOL_TITLES[pool.provider]}</h3>
                   <span className={styles.count}>
-                    {t('quota_pool.accounts', { count: pool.total })}
+                    <span className={styles.countTotal}>
+                      {t('quota_pool.accounts', { count: pool.total })}
+                    </span>
                     {!!pool.unavailable && (
                       <span className={styles.countWarn}>
                         {` · ${t('quota_pool.unavailable_count', { count: pool.unavailable })}`}

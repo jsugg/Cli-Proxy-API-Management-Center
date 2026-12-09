@@ -144,6 +144,12 @@
     opacity: 0.55;
   }
 
+  /* Busy is not unavailable: keep full contrast and let the spinner show the work. */
+  &[aria-busy='true']:disabled {
+    cursor: progress;
+    opacity: 1;
+  }
+
   &:active:not(:disabled) {
     transform: translateY(0) scale(0.97);
   }

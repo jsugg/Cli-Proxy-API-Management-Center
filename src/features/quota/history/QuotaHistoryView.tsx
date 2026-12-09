@@ -110,6 +110,8 @@ export function QuotaHistoryView({
       day: '2-digit',
       hour: '2-digit',
       minute: '2-digit',
+      // Same 24-hour clock as the account cards' reset times.
+      hourCycle: 'h23',
     });
   const formatPercent = (value: number) =>
     `${value.toLocaleString(i18n.language, { maximumFractionDigits: 1 })}%`;

@@ -25,6 +25,36 @@
   color: var(--text-secondary);
 }
 
+/* Phone-only shortcut: the summary is long enough there to bury the account cards. */
+.jumpLink {
+  display: none;
+  min-height: 44px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  text-underline-offset: 3px;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+}
+
+@include mobile {
+  .jumpLink {
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
 .explainer {
   min-width: 0;
   font-size: 12px;
@@ -148,6 +178,7 @@
 }
 
 /* Each tally wraps as a unit, never as "1 / out of date". */
+.countTotal,
 .countFail,
 .countWarn {
   white-space: nowrap;
@@ -273,8 +304,13 @@ strong.unknown {
     font-weight: 550;
   }
 
+  /* Partial evidence is hatched rather than faded, so the fill keeps its contrast. */
   .track span {
-    opacity: 0.45;
+    background-image: repeating-linear-gradient(
+      135deg,
+      rgb(255 255 255 / 0.5) 0 3px,
+      transparent 3px 6px
+    );
   }
 
   .meta > span:first-child {

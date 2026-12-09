@@ -164,9 +164,10 @@
   }
 }
 
-/* An exhausted limit tints the whole track so 0% never looks like missing data. */
+/* An exhausted limit keeps an empty track (length still reads as 0) with a red cap at its
+ * start, so 0% never looks like missing data. */
 .quotaBar[data-empty] {
-  background: color-mix(in srgb, var(--viz-failure) 28%, transparent);
+  box-shadow: inset 4px 0 0 var(--viz-failure);
 }
 
 .quotaBarFill {

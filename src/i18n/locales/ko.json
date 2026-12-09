@@ -113,6 +113,7 @@
     "blocked_count": "주간 한도로 {{count}}개 차단",
     "used_of": "{{used}}/{{entitlement}} 사용",
     "how_calculated": "이 수치의 계산 방식",
+    "jump_to_accounts": "계정으로 이동",
     "checking": "확인 중…",
     "failed_count": "{{count}}개 실패",
     "stale_count": "{{count}}개 오래됨"
@@ -1815,6 +1816,7 @@
     "attention_show": "이 계정만 보기",
     "attention_filter": "마지막 읽기에 실패한 계정만 표시 중 ({{count}})",
     "attention_clear": "모든 계정 보기",
+    "percent_legend": "백분율은 각 한도의 남은 양이며, 사용할수록 막대가 짧아집니다.",
     "empty_title": "할당량 확인 가능한 자격 증명 없음",
     "empty_desc": "여기에서 할당량을 추적하려면 Antigravity, Claude, Codex, xAI 또는 Kimi 자격 증명을 연결하세요.",
     "windows_title": "할당량 윈도우",

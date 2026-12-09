@@ -112,6 +112,7 @@
     "blocked_count": "{{count}} 個受每週限額限制",
     "used_of": "已用 {{used}}/{{entitlement}}",
     "how_calculated": "這些數字如何計算",
+    "jump_to_accounts": "跳到帳號列表",
     "checking": "查詢中…",
     "failed_count": "{{count}} 個讀取失敗",
     "stale_count": "{{count}} 個已過時"
@@ -1835,6 +1836,7 @@
     "attention_show": "只顯示這些帳號",
     "attention_filter": "僅顯示上次讀取失敗的帳號（{{count}}）",
     "attention_clear": "顯示全部帳號",
+    "percent_legend": "百分比表示各項限額的剩餘量；額度用掉時進度條隨之縮短。",
     "empty_title": "暫無可查配額的憑證",
     "empty_desc": "接入 Antigravity、Claude、Codex、xAI 或 Kimi 憑證後即可在此查看配額。",
     "windows_title": "配額視窗",

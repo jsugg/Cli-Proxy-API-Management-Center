@@ -433,3 +433,18 @@ test('a provider waiting for its turn reads as checking while other reads run', 
   expect(markup).not.toContain('Next reset unknown');
   expect(markup.match(/Checking…/g)?.length).toBeGreaterThanOrEqual(2);
 });
+
+test('the summary offers a jump to the accounts only when the page can scroll there', async () => {
+  await i18n.changeLanguage('en');
+  const props = {
+    entries: [{ type: 'claude' as const, file: { name: 'a' } }],
+    quotaFor: () => undefined,
+    now: Date.now(),
+  };
+  expect(renderToStaticMarkup(createElement(QuotaPoolSummary, props))).not.toContain(
+    'Go to accounts'
+  );
+  expect(
+    renderToStaticMarkup(createElement(QuotaPoolSummary, { ...props, onJumpToAccounts: () => {} }))
+  ).toContain('Go to accounts');
+});

@@ -19,6 +19,12 @@
   flex-direction: column;
   gap: 14px;
   min-width: 0;
+  /* Clears the floating app header when the summary's jump link scrolls here. */
+  scroll-margin-top: 96px;
+
+  &:focus {
+    outline: none;
+  }
 }
 
 /* 提供商导航独占一行，保留原生横向滚动。 */
@@ -181,6 +187,11 @@
     min-height: 44px;
   }
 
+  .clearSearch {
+    width: 44px;
+    height: 44px;
+  }
+
   .layoutSwitch button[role='radio'] {
     width: 44px;
     height: 44px;
@@ -227,6 +238,14 @@
       border-color: var(--border-color);
     }
   }
+}
+
+/* One line that fixes how every card's percentages read. */
+.legendNote {
+  margin: -4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-secondary);
 }
 
 .filterNotice {

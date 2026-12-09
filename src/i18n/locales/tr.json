@@ -113,6 +113,7 @@
     "blocked_count": "{{count}} haftalık limit nedeniyle engelli",
     "used_of": "{{used}}/{{entitlement}} kullanıldı",
     "how_calculated": "Bu değerler nasıl hesaplanır",
+    "jump_to_accounts": "Hesaplara git",
     "checking": "Kontrol ediliyor…",
     "failed_count": "{{count}} başarısız",
     "stale_count": "{{count}} eski"
@@ -1815,6 +1816,7 @@
     "attention_show": "Yalnızca bu hesapları göster",
     "attention_filter": "Son okuması başarısız hesaplar gösteriliyor ({{count}})",
     "attention_clear": "Tüm hesapları göster",
+    "percent_legend": "Yüzdeler her limitte kalan miktarı gösterir; kota kullanıldıkça çubuk kısalır.",
     "empty_title": "Kota Yeteneği Olan Kimlik Bilgisi Yok",
     "empty_desc": "Kotasını Burada İzlemek için Bir Antigravity, Claude, Codex, xAI veya Kimi Kimlik Bilgisi Bağla.",
     "windows_title": "Kota Pencereleri",

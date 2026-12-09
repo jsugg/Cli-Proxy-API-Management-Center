@@ -71,6 +71,19 @@ export interface QuotaTimelineProps {
   initialOffset?: number;
 }
 
+/** Offer a line break before the domain so a masked email wraps as "seat…pha" / "@example.test". */
+const breakBeforeAt = (name: string) => {
+  const at = name.indexOf('@');
+  if (at <= 0) return name;
+  return (
+    <>
+      {name.slice(0, at)}
+      <wbr />
+      {name.slice(at)}
+    </>
+  );
+};
+
 export function QuotaTimeline({
   entries,
   quotaFor,
@@ -391,7 +404,7 @@ function Lane({ lane, span, now, mode, cells, nowPercent, resolvedTheme }: LaneP
         <div className={styles.laneTop}>
           <span className={styles.laneDot} />
           <span className={styles.laneName} title={lane.accountName ?? lane.displayName}>
-            {lane.accountName ?? lane.displayName}
+            {breakBeforeAt(lane.accountName ?? lane.displayName)}
           </span>
           {periodLabel && <span className={styles.lanePeriod}>{periodLabel}</span>}
         </div>

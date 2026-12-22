@@ -16,6 +16,12 @@ export function generateId(): string {
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 
+/** Move matching items to the front; both halves keep their order. */
+export const partitionFirst = <T>(items: readonly T[], isFirst: (item: T) => boolean): T[] => [
+  ...items.filter(isFirst),
+  ...items.filter((item) => !isFirst(item)),
+];
+
 /**
  * 从 unknown 错误中提取可读消息
  */

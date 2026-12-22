@@ -288,7 +288,7 @@
   margin: -4px 0 0;
   font-size: 12px;
   line-height: 1.6;
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
   overflow-wrap: anywhere;
 }
 
@@ -771,5 +771,18 @@
 @keyframes oauth-fade-out {
   to {
     opacity: 0;
+  }
+}
+
+/* Fingers: full-size targets, and 16px text so iOS does not zoom into the paste field. */
+@media (pointer: coarse) {
+  .callbackInput {
+    height: 44px;
+    font-size: 16px;
+  }
+
+  .primary,
+  .secondary {
+    min-height: 44px;
   }
 }

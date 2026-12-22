@@ -93,8 +93,9 @@ export function collectQuotaRowInstants(
   provider: QuotaProviderType,
   quota: unknown
 ): QuotaRowInstant[] {
-  const state = quota as { status?: string } | undefined;
-  if (!state || state.status !== 'success') return [];
+  const state = quota as { status?: string; observedAt?: string | null } | undefined;
+  // A reading kept after a failed refresh still knows its reset times.
+  if (!state || (state.status !== 'success' && !state.observedAt)) return [];
 
   if (provider === 'claude' || provider === 'codex' || provider === 'devin') {
     const windows = collectRows((quota as { windows?: WindowLike[] }).windows ?? [], 'window');

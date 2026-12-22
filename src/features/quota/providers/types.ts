@@ -16,6 +16,7 @@ import type {
   CopilotQuotaState,
   MetaQuotaState,
   PluginQuotaState,
+  QuotaReadFailure,
   XaiQuotaState,
 } from '@/types';
 
@@ -47,19 +48,39 @@ export interface QuotaStore {
   clearQuotaCache: () => void;
 }
 
+/** `refresh` asks the hub for a new provider read; reserve it for the owner's own request. */
+export interface QuotaFetchOptions {
+  refresh?: boolean;
+}
+
+/** Present on data the hub served from its last reading because a newer read failed. */
+export interface QuotaReadOutcome {
+  failure?: QuotaReadFailure;
+}
+
 /** Omitting `creditId` lets the provider choose which banked reset to spend. */
 export interface QuotaResetOptions {
   creditId?: string;
+}
+
+/** The reset is spent either way; the hub may still hold its own cooldown. */
+export interface QuotaResetOutcome {
+  cooldownCleared: boolean;
 }
 
 export interface QuotaProviderData<TState, TData> {
   type: QuotaProviderType;
   i18nPrefix: string;
   filterFn: (file: AuthFileItem) => boolean;
-  fetchQuota: (file: AuthFileItem, t: TFunction) => Promise<TData>;
+  fetchQuota: (file: AuthFileItem, t: TFunction, options?: QuotaFetchOptions) => Promise<TData>;
   /** Optional details loaded only after the primary quota has been committed. */
   enrichQuota?: (file: AuthFileItem, data: TData, t: TFunction) => Promise<TData>;
-  resetQuota?: (file: AuthFileItem, t: TFunction, options?: QuotaResetOptions) => Promise<TData>;
+  /** Rejects only when no reset was confirmed; it never reads the new numbers itself. */
+  resetQuota?: (
+    file: AuthFileItem,
+    t: TFunction,
+    options?: QuotaResetOptions
+  ) => Promise<QuotaResetOutcome>;
   canResetQuota?: (quota: TState) => boolean;
   storeSelector: (state: QuotaStore) => Record<string, TState>;
   storeSetter: keyof QuotaStore;

@@ -31,3 +31,11 @@ test('without a filter handler the count stays plain text', async () => {
   expect(markup).toContain('2 need attention');
   expect(markup).not.toContain('aria-pressed');
 });
+
+test('accounts that need sign-in are counted apart and come first', async () => {
+  await i18n.changeLanguage('en');
+  const markup = render({ onToggleAttention: () => {}, signInCount: 2, attentionCount: 1 });
+  expect(markup.indexOf('2 need sign-in')).toBeGreaterThan(-1);
+  expect(markup.indexOf('2 need sign-in')).toBeLessThan(markup.indexOf('2 loaded'));
+  expect(markup).toContain('1 need attention');
+});

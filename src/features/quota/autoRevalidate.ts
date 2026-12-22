@@ -1,7 +1,9 @@
+import { resolveSignIn } from '@/features/authFiles/availability';
 import { getQuotaCacheKey } from '@/utils/quota/identity';
 import type { QuotaFileEntry } from './logic';
 import type { QuotaCardState } from './providers';
 import type { QuotaProviderType } from './providers/types';
+import { isRetryBlocked } from './readState';
 
 /**
  * Providers with bounded quota lookups suitable for automatic refresh.
@@ -17,8 +19,6 @@ export const AUTO_REVALIDATE_PROVIDERS: ReadonlySet<QuotaProviderType> = new Set
 export const QUOTA_REVALIDATE_AFTER_MS = 5 * 60_000;
 /** At most this many automatic reads start per pass, whatever the page size. */
 export const QUOTA_AUTO_BATCH_LIMIT = 8;
-
-type StateWithObservation = QuotaCardState & { observedAt?: string };
 
 /**
  * Automatic-read journal shared by every page in this tab. Keys include the cache
@@ -38,8 +38,12 @@ export function autoRevalidateKey(
 
 export function needsRevalidation(state: QuotaCardState | undefined, nowMs: number): boolean {
   if (!state || state.status === 'idle') return true;
-  if (state.status !== 'success') return false;
-  const observedAt = Date.parse((state as StateWithObservation).observedAt ?? '');
+  if (state.status === 'loading' || state.failure?.kind === 'sign_in_required') return false;
+  if (isRetryBlocked(state, nowMs)) return false;
+  if (state.resetPending) return true;
+  // A failure is retried automatically only when the hub said when to come back.
+  if (state.status === 'error') return typeof state.failure?.retryAt === 'number';
+  const observedAt = Date.parse(state.observedAt ?? '');
   return !Number.isFinite(observedAt) || nowMs - observedAt >= QUOTA_REVALIDATE_AFTER_MS;
 }
 
@@ -58,6 +62,7 @@ export function selectAutoRevalidateTargets(
   for (const entry of entries) {
     if (targets.length >= QUOTA_AUTO_BATCH_LIMIT) break;
     if (!AUTO_REVALIDATE_PROVIDERS.has(entry.type) || entry.file.disabled === true) continue;
+    if (resolveSignIn(entry.file).required) continue;
     if (!needsRevalidation(options.stateFor(entry), options.nowMs)) continue;
     const key = autoRevalidateKey(
       entry,
@@ -71,6 +76,16 @@ export function selectAutoRevalidateTargets(
   }
   return targets;
 }
+
+/** "Refresh all" skips reads that cannot succeed: no sign-in, or the provider said to wait. */
+export const selectRefreshTargets = (
+  entries: readonly QuotaFileEntry[],
+  stateFor: (entry: QuotaFileEntry) => QuotaCardState | undefined,
+  nowMs: number
+): QuotaFileEntry[] =>
+  entries.filter(
+    (entry) => !resolveSignIn(entry.file).required && !isRetryBlocked(stateFor(entry), nowMs)
+  );
 
 /** Test seam and logout hygiene: forget every automatic attempt. */
 export function resetAutoRevalidateJournal(): void {

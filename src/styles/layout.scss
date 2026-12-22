@@ -1000,7 +1000,7 @@
   }
 
   .main-content {
-    padding: calc(var(--header-height) + 16px) $spacing-md $spacing-lg;
+    padding: calc(var(--header-height) + 16px + var(--toast-space, 0px)) $spacing-md $spacing-lg;
 
     &.main-content-plugin-resource {
       min-height: 0;
@@ -1011,7 +1011,8 @@
     &.main-content-logs {
       flex: 1 1 auto;
       min-height: 0;
-      padding: calc(var(--header-height) + 8px) 8px max(8px, env(safe-area-inset-bottom));
+      padding: calc(var(--header-height) + 8px + var(--toast-space, 0px)) 8px
+        max(8px, env(safe-area-inset-bottom));
       overflow: hidden;
     }
   }

@@ -231,18 +231,6 @@ describe('plan chip marker (kept on Compact glance cards)', () => {
 });
 
 describe('Compact status notices', () => {
-  test('retained Claude quotas include the stale snapshot warning', () => {
-    const quota = {
-      status: 'error',
-      stale: true,
-      observedAt: '2026-01-01T00:00:00Z',
-      windows: [],
-    } as unknown as ClaudeQuotaState;
-    const markup = renderToStaticMarkup(createElement(ClaudeQuotaBody, { quota, classes }));
-    expect(markup).toContain('role="status" class="codexResetCreditsError"');
-    expect(markup).toContain('Refresh failed. Showing last successful check:');
-  });
-
   test('Compact hide rules do not suppress quota status/error notices', async () => {
     const css = await Bun.file('src/features/quota/components/QuotaBody.module.scss').text();
     const hiddenRules = [...css.matchAll(/([^{}]+)\{\s*display:\s*none;/g)];

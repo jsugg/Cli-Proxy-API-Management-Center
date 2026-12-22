@@ -12,8 +12,10 @@ import {
   type AuthFileQuotaFilter,
   type QuotaProviderType,
 } from './constants';
+import { partitionFirst } from '@/utils/helpers';
 import { readCopilotLogin } from '@/utils/quota/identity';
 import { deriveAuthFileIdentity } from './identity';
+import { resolveSignIn } from './availability';
 import type { AuthFilesSortMode } from './uiState';
 
 const escapeWildcardSearchSegment = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -70,7 +72,7 @@ export const matchesAuthFileSearch = (
   });
 };
 
-/** 返回新数组，不改动入参。未知 mode 原序返回拷贝。 */
+/** 返回新数组，不改动入参。未知 mode 原序返回拷贝。Accounts needing sign-in always lead. */
 export const sortAuthFiles = (files: AuthFileItem[], mode: AuthFilesSortMode): AuthFileItem[] => {
   const copy = [...files];
   if (mode === 'default') {
@@ -95,5 +97,5 @@ export const sortAuthFiles = (files: AuthFileItem[], mode: AuthFilesSortMode): A
       return pb - pa; // 高优先级排前面
     });
   }
-  return copy;
+  return partitionFirst(copy, (file) => resolveSignIn(file).required);
 };

@@ -13,6 +13,7 @@ import {
   PRO_MAX_CODEX_PLAN_TYPES,
   buildResetDisplay,
   formatInstantShort,
+  hasRenewedSince,
   parseIsoToMs,
   resolveResetMs,
 } from '@/utils/quota';
@@ -196,7 +197,7 @@ export function CodexQuotaBody({
         <div className={classes.quotaMessage}>{t('codex_quota.empty_windows')}</div>
       ) : (
         windows.map((window, index) => {
-          const used = window.usedPercent;
+          const used = hasRenewedSince(window.resetAtMs, now) ? null : window.usedPercent;
           const clampedUsed = used === null ? null : Math.max(0, Math.min(100, used));
           const remaining =
             clampedUsed === null ? null : Math.max(0, Math.min(100, 100 - clampedUsed));

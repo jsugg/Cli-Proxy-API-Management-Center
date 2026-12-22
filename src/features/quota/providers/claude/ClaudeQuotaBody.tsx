@@ -5,7 +5,12 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ClaudeQuotaState } from '@/types';
-import { buildResetDisplay, formatQuotaResetTime, resolveResetMs } from '@/utils/quota';
+import {
+  buildResetDisplay,
+  formatQuotaResetTime,
+  hasRenewedSince,
+  resolveResetMs,
+} from '@/utils/quota';
 import { useNow } from '@/hooks/useNow';
 import { planValueClassForTier, resolveClaudeCardTier } from '../../cardTier';
 import { QuotaMeter } from '../../components/QuotaMeter';
@@ -61,13 +66,6 @@ export function ClaudeQuotaBody({
 
   return (
     <>
-      {quota.stale && (
-        <div role="status" className={classes.codexResetCreditsError}>
-          {t('claude_quota.stale_snapshot', {
-            time: quota.observedAt ? new Date(quota.observedAt).toLocaleString(language) : '--',
-          })}
-        </div>
-      )}
       {(planType || planItems) && (
         <div className={classes.codexPlan}>
           {planType && (
@@ -163,7 +161,7 @@ export function ClaudeQuotaBody({
         <div className={classes.quotaMessage}>{t('claude_quota.empty_windows')}</div>
       ) : (
         windows.map((window, index) => {
-          const used = window.usedPercent;
+          const used = hasRenewedSince(window.resetAtMs, now) ? null : window.usedPercent;
           const clampedUsed = used === null ? null : Math.max(0, Math.min(100, used));
           const remaining =
             clampedUsed === null ? null : Math.max(0, Math.min(100, 100 - clampedUsed));

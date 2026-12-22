@@ -2,6 +2,8 @@
  * Quota management types.
  */
 
+import type { AnthropicResetGrantStatus } from '@/services/api/claudeResetGrants';
+
 // Theme types
 export type ThemeColors = { bg: string; text: string; border?: string };
 export type TypeColorSet = { light: ThemeColors; dark?: ThemeColors };
@@ -212,8 +214,29 @@ export interface ClaudeQuotaWindow {
   periodHours?: number | null;
 }
 
+/** Why the last quota read failed, in terms the owner can act on. */
+export type QuotaFailureKind =
+  'sign_in_required' | 'rate_limited' | 'provider_error' | 'hub_unreachable';
+
+export interface QuotaReadFailure {
+  kind: QuotaFailureKind;
+  /** HTTP status behind the failure, when one is known. */
+  status?: number;
+  /** Epoch ms before which another read must not be made. */
+  retryAt: number | null;
+}
+
+/** A manual reset was spent; `after` is the hub time of the reading it made obsolete. */
+export interface QuotaResetPending {
+  after: string | null;
+}
+
 export interface ClaudeQuotaState {
   status: 'idle' | 'loading' | 'success' | 'error';
+  resetPending?: QuotaResetPending;
+  failure?: QuotaReadFailure;
+  /** Manual resets supplied by the hub; undefined when it does not supply them. */
+  resetGrants?: AnthropicResetGrantStatus | null;
   windows: ClaudeQuotaWindow[];
   extraUsage?: ClaudeExtraUsage | null;
   dollarWindows?: ClaudeDollarWindow[];
@@ -261,6 +284,9 @@ export interface AntigravityQuotaBucket {
 
 export interface AntigravityQuotaState {
   status: 'idle' | 'loading' | 'success' | 'error';
+  failure?: QuotaReadFailure;
+  /** The last refresh failed and the reading below is an earlier one. */
+  stale?: boolean;
   groups: AntigravityQuotaGroup[];
   subscription?: AntigravityQuotaSubscription | null;
   observedAt?: string;
@@ -298,6 +324,10 @@ export interface CodexQuotaWindow {
 
 export interface CodexQuotaState {
   status: 'idle' | 'loading' | 'success' | 'error';
+  resetPending?: QuotaResetPending;
+  failure?: QuotaReadFailure;
+  /** The last refresh failed and the reading below is an earlier one. */
+  stale?: boolean;
   observedAt?: string | null;
   windows: CodexQuotaWindow[];
   planType?: string | null;
@@ -375,6 +405,9 @@ export interface CopilotQuotaData {
 
 export interface CopilotQuotaState {
   status: 'idle' | 'loading' | 'success' | 'error';
+  failure?: QuotaReadFailure;
+  /** The last refresh failed and the reading below is an earlier one. */
+  stale?: boolean;
   data?: CopilotQuotaData;
   observedAt?: string;
   error?: string;

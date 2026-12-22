@@ -12,6 +12,8 @@ export type VaultHeaderProps = {
   totalCount: number;
   activeCount: number;
   problemCount: number;
+  /** Accounts only a new sign-in can bring back; not part of `problemCount`. */
+  signInCount?: number;
   limitedCount?: number;
   nextAvailableAt?: number | null;
   loading: boolean;
@@ -37,6 +39,7 @@ export function VaultHeader(props: VaultHeaderProps) {
     totalCount,
     activeCount,
     problemCount,
+    signInCount = 0,
     limitedCount = 0,
     nextAvailableAt = null,
     loading,
@@ -62,6 +65,16 @@ export function VaultHeader(props: VaultHeaderProps) {
           <span className={styles.metaTotal}>
             {t('auth_files.meta_total', { count: totalCount })}
           </span>
+          {signInCount > 0 && (
+            <>
+              <span className={styles.metaDot} aria-hidden="true">
+                ·
+              </span>
+              <span className={styles.metaProblem}>
+                {t('auth_files.meta_sign_in', { count: signInCount })}
+              </span>
+            </>
+          )}
           <span className={styles.metaDot} aria-hidden="true">
             ·
           </span>

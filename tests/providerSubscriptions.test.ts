@@ -26,6 +26,20 @@ describe('provider subscription counts', () => {
     expect(groups.find((item) => item.id === 'openaiCompatibility')?.subscriptions).toBeUndefined();
   });
 
+  test('a spent reading counts the account as limited, whatever the hub still says', () => {
+    const files = [account('spent.json', 'claude'), account('fine.json', 'claude')];
+    const availableAt = Date.now() + 3_600_000;
+    const groups = buildProviderGroups({}, files, (file) =>
+      file.name === 'spent.json' ? { scope: 'account', availableAt } : null
+    );
+    expect(groups.find((group) => group.id === 'claude')?.subscriptions).toMatchObject({
+      total: 2,
+      active: 1,
+      limited: 1,
+      nextAvailableAt: availableAt,
+    });
+  });
+
   test('counts disabled, unavailable and error subscriptions as inactive', () => {
     const groups = buildProviderGroups({}, [
       account('active', 'codex'),

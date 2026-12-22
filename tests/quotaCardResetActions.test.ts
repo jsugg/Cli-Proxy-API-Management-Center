@@ -8,7 +8,8 @@ const card = readFileSync('src/features/quota/components/QuotaCard.tsx', 'utf8')
 const body = readFileSync('src/features/quota/components/QuotaBody.module.scss', 'utf8');
 
 test('a failed read still offers a reset grant the account holds', () => {
-  expect(card).toContain("(status !== 'error' || (claudeReset.count ?? 0) > 0)");
+  expect(card).toContain('(hasReading || (claudeReset.count ?? 0) > 0)');
+  expect(card).toContain("entry.type === 'claude' && hasReading;");
 });
 
 test('the footer reset stays unless the card lists a credit it can spend directly', () => {

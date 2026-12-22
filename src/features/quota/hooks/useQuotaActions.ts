@@ -1,7 +1,6 @@
 /**
- * 单卡额度操作：刷新 + Codex 重置积分。
- * 流程 1:1 移植旧 QuotaSection（confirm modal、resetting 再入守卫、
- * generation-guarded commit、成功/失败通知），仅把 config 换成 adapter。
+ * 单卡额度操作：刷新 + 手动重置（额度页与认证文件卡片共用）。
+ * The card itself shows how a read went, so a read never raises a toast as well.
  */
 
 import { useCallback, useState } from 'react';
@@ -12,15 +11,15 @@ import {
   useNotificationStore,
 } from '@/stores';
 import type { AuthFileItem } from '@/types';
-import { getStatusFromError } from '@/utils/quota';
 import {
   getQuotaCacheKey,
   createQuotaLabelResolver,
   type QuotaLabelResolver,
 } from '@/utils/quota/identity';
-import { enrichQuotaInBackground } from '../quotaEnrichment';
 import { resetConfirmationMessage } from '../reset/confirmationMessage';
-import { getQuotaMap, getQuotaSetter, type QuotaAdapter, type QuotaCardState } from '../providers';
+import { getQuotaMap, type QuotaAdapter, type QuotaCardState } from '../providers';
+import { readQuota } from '../readQuota';
+import { isRetryBlocked, markResetPending } from '../readState';
 
 const getQuotaState = (adapter: QuotaAdapter, file: AuthFileItem): QuotaCardState | undefined =>
   getQuotaMap(adapter)[getQuotaCacheKey(file)];
@@ -38,47 +37,22 @@ export function useQuotaActions(
   const refreshQuota = useCallback(
     async (file: AuthFileItem, adapter: QuotaAdapter) => {
       if (disableControls || file.disabled) return;
-      const cacheKey = getQuotaCacheKey(file);
-      if (resettingQuotaName === cacheKey) return;
-      if (getQuotaState(adapter, file)?.status === 'loading') return;
-      const cacheGeneration = captureQuotaCacheGeneration(file.name);
-      const setQuota = getQuotaSetter(adapter);
-
-      setQuota((prev) => ({
-        ...prev,
-        [cacheKey]: adapter.buildLoadingState(),
-      }));
-
-      try {
-        const data = await adapter.fetchQuota(file, t);
-        commitIfQuotaCacheCurrent(cacheGeneration, () => {
-          const successState = adapter.buildSuccessState(data);
-          setQuota((prev) => ({
-            ...prev,
-            [cacheKey]: successState,
-          }));
-          void enrichQuotaInBackground(adapter, file, data, successState, t);
-          showNotification(
-            t('auth_files.quota_refresh_success', { name: labelForFile.masked(file) }),
-            'success'
-          );
-        });
-      } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : t('common.unknown_error');
-        const status = getStatusFromError(err);
-        commitIfQuotaCacheCurrent(cacheGeneration, () => {
-          setQuota((prev) => ({
-            ...prev,
-            [cacheKey]: adapter.buildErrorState(message, status),
-          }));
-          showNotification(
-            t('auth_files.quota_refresh_failed', { name: labelForFile.masked(file), message }),
-            'error'
-          );
-        });
-      }
+      if (resettingQuotaName === getQuotaCacheKey(file)) return;
+      const state = getQuotaState(adapter, file);
+      if (state?.status === 'loading' || isRetryBlocked(state, Date.now())) return;
+      await readQuota(adapter, file, t);
     },
-    [disableControls, resettingQuotaName, showNotification, labelForFile, t]
+    [disableControls, resettingQuotaName, t]
+  );
+
+  /** A reset was spent: drop the numbers it made obsolete, then read the new ones. */
+  const settleReset = useCallback(
+    (file: AuthFileItem, adapter: QuotaAdapter, cooldownCleared: boolean) => {
+      markResetPending(adapter, file);
+      if (!cooldownCleared) showNotification(t('codex_quota.reset_cooldown_failed'), 'warning');
+      void readQuota(adapter, file, t);
+    },
+    [showNotification, t]
   );
 
   const resetQuota = useCallback(
@@ -87,9 +61,9 @@ export function useQuotaActions(
       if (!resetQuotaFn) return;
       if (disableControls || file.disabled) return;
       const cacheKey = getQuotaCacheKey(file);
-      if (getQuotaState(adapter, file)?.status === 'loading') return;
-      if (resettingQuotaName === cacheKey) return;
       const currentQuota = getQuotaState(adapter, file);
+      if (currentQuota?.status === 'loading') return;
+      if (resettingQuotaName === cacheKey) return;
 
       showConfirmation({
         title: t('codex_quota.reset_confirm_title'),
@@ -98,20 +72,12 @@ export function useQuotaActions(
         variant: 'primary',
         onConfirm: async () => {
           const cacheGeneration = captureQuotaCacheGeneration(file.name);
-          const setQuota = getQuotaSetter(adapter);
           setResettingQuotaName(cacheKey);
           try {
-            const data = await resetQuotaFn(file, t, creditId ? { creditId } : undefined);
-            commitIfQuotaCacheCurrent(cacheGeneration, () => {
-              setQuota((prev) => ({
-                ...prev,
-                [cacheKey]: adapter.buildSuccessState(data),
-              }));
-              showNotification(
-                t('codex_quota.reset_success', { name: labelForFile.masked(file) }),
-                'success'
-              );
-            });
+            const outcome = await resetQuotaFn(file, t, creditId ? { creditId } : undefined);
+            commitIfQuotaCacheCurrent(cacheGeneration, () =>
+              settleReset(file, adapter, outcome.cooldownCleared)
+            );
           } catch (err: unknown) {
             const message = err instanceof Error ? err.message : t('common.unknown_error');
             commitIfQuotaCacheCurrent(cacheGeneration, () => {
@@ -126,8 +92,16 @@ export function useQuotaActions(
         },
       });
     },
-    [disableControls, resettingQuotaName, showConfirmation, showNotification, labelForFile, t]
+    [
+      disableControls,
+      resettingQuotaName,
+      settleReset,
+      showConfirmation,
+      showNotification,
+      labelForFile,
+      t,
+    ]
   );
 
-  return { resettingQuotaName, refreshQuota, resetQuota };
+  return { resettingQuotaName, refreshQuota, resetQuota, settleReset };
 }

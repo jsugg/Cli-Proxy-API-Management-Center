@@ -1,3 +1,4 @@
+import type { AccountLimit } from '@/features/quota/accountLimit';
 import type { AuthFileItem } from '@/types/authFile';
 
 /**
@@ -14,12 +15,17 @@ export interface AuthFileAvailability {
   state: AuthFileAvailabilityState;
   /** Epoch ms when the limit is expected to lift, if the server or provider said so. */
   availableAt: number | null;
+  /** Usable, but some of its models are at their limit. */
+  partial?: true;
 }
 
 const QUOTA_COOLDOWN_REASONS = new Set(['quota', 'credential_quota']);
 const QUOTA_STATUS_MARKERS = new Set(['quota', 'quota exhausted', 'usage_limit_reached']);
 const QUOTA_ERROR_TYPES = new Set(['usage_limit_reached']);
 const QUOTA_ERROR_STATUSES = new Set(['resource_exhausted']);
+
+/** Refresh failures no retry can fix: the grant itself is gone. */
+const DEAD_GRANT_CODES = new Set(['invalid_grant', 'refresh_token_expired']);
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -38,6 +44,25 @@ const toEpochMs = (value: unknown): number | null => {
   }
   return null;
 };
+
+/** Whether only a new sign-in can bring the account back, and since when. */
+export function resolveSignIn(file: AuthFileItem): { required: boolean; since: number | null } {
+  const refreshError = file['refresh_error'];
+  // Older hubs keep retrying a dead grant without ever setting requires_sign_in.
+  const deadGrant =
+    file.unavailable === true &&
+    isRecord(refreshError) &&
+    DEAD_GRANT_CODES.has(text(refreshError.code));
+  const required = file.disabled !== true && (file['requires_sign_in'] === true || deadGrant);
+  if (!required) return { required: false, since: null };
+  const event = file['renewal_event'];
+  return {
+    required: true,
+    since: toEpochMs(
+      file['sign_in_required_since'] ?? (isRecord(event) ? event.occurred_at : undefined)
+    ),
+  };
+}
 
 const readStatusMessage = (file: AuthFileItem): string => {
   const raw = file.statusMessage ?? file['status_message'];
@@ -81,10 +106,14 @@ const ATTENTION_COOLDOWN_REASONS = new Set([
   'cloudflare_challenge',
 ]);
 
-/** Classify one credential. `nowMs` anchors server-relative cooldown timers. */
+/**
+ * Classify one credential. `nowMs` anchors server-relative cooldown timers; `reading` is the
+ * limit shown by the account's own quota reading, which the hub's state can miss.
+ */
 export function classifyAuthFileAvailability(
   file: AuthFileItem,
-  nowMs: number = Date.now()
+  nowMs: number = Date.now(),
+  reading?: AccountLimit | null
 ): AuthFileAvailability {
   const status = text(file.status);
   if (file.disabled === true || status === 'disabled') {
@@ -99,6 +128,7 @@ export function classifyAuthFileAvailability(
   const elapsedMs = snapshot ? Math.max(0, nowMs - snapshot.receivedAtMs) : 0;
   let quotaCooldownAt: number | null = null;
   let credentialQuotaCooldown = false;
+  let modelQuotaCooldown = false;
   let attentionCooldown = false;
   for (const record of snapshot?.records ?? []) {
     const remainingMs = record.remainingSeconds * 1000 - elapsedMs;
@@ -107,6 +137,7 @@ export function classifyAuthFileAvailability(
       const at = nowMs + remainingMs;
       quotaCooldownAt = quotaCooldownAt === null ? at : Math.min(quotaCooldownAt, at);
       if (record.scope === 'credential') credentialQuotaCooldown = true;
+      else modelQuotaCooldown = true;
     } else if (record.scope === 'credential' && ATTENTION_COOLDOWN_REASONS.has(record.reason)) {
       attentionCooldown = true;
     }
@@ -122,6 +153,19 @@ export function classifyAuthFileAvailability(
     file['quota_blocked'] === true ||
     (blocked && quotaCooldownAt !== null);
 
+  if (reading?.scope === 'account') {
+    return { state: 'limited', availableAt: reading.availableAt };
+  }
+  // Timers on single models, with no account-wide limit reported, leave the rest usable.
+  if (
+    quotaEvidence &&
+    modelQuotaCooldown &&
+    !credentialQuotaCooldown &&
+    !(parsed.quota && /usage_limit_reached/i.test(message))
+  ) {
+    return { state: 'available', partial: true, availableAt: quotaCooldownAt };
+  }
+
   if (quotaEvidence) {
     const retryAfter = toEpochMs(file['next_retry_after']);
     const candidates = [quotaCooldownAt, retryAfter, parsed.resetAt].filter(
@@ -133,7 +177,9 @@ export function classifyAuthFileAvailability(
   const healthyMessage =
     !message || ['ok', 'healthy', 'ready', 'success', 'available'].includes(message.toLowerCase());
   if (blocked || !healthyMessage) return { state: 'attention', availableAt: null };
-  return { state: 'available', availableAt: null };
+  return reading?.scope === 'some_models'
+    ? { state: 'available', partial: true, availableAt: reading.availableAt }
+    : { state: 'available', availableAt: null };
 }
 
 export interface AvailabilitySummary {
@@ -141,6 +187,8 @@ export interface AvailabilitySummary {
   available: number;
   limited: number;
   attention: number;
+  /** Of those needing attention, the ones only a new sign-in can fix. */
+  signIn: number;
   disabled: number;
   /** Earliest known time a limited credential becomes usable again. */
   nextAvailableAt: number | null;
@@ -150,21 +198,24 @@ export interface AvailabilitySummary {
 
 export function summarizeAvailability(
   files: readonly AuthFileItem[],
-  nowMs: number = Date.now()
+  nowMs: number = Date.now(),
+  readingOf?: (file: AuthFileItem) => AccountLimit | null
 ): AvailabilitySummary {
   const summary: AvailabilitySummary = {
     total: 0,
     available: 0,
     limited: 0,
     attention: 0,
+    signIn: 0,
     disabled: 0,
     nextAvailableAt: null,
     limitedWithoutTime: 0,
   };
   for (const file of files) {
-    const { state, availableAt } = classifyAuthFileAvailability(file, nowMs);
+    const { state, availableAt } = classifyAuthFileAvailability(file, nowMs, readingOf?.(file));
     summary.total += 1;
     summary[state] += 1;
+    if (state === 'attention' && resolveSignIn(file).required) summary.signIn += 1;
     if (state !== 'limited') continue;
     if (availableAt === null) summary.limitedWithoutTime += 1;
     else

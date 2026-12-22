@@ -15,6 +15,10 @@ import type {
   ClaudeUsagePayload,
 } from '@/types';
 import { apiCallApi } from '@/services/api';
+import {
+  parseAnthropicResetGrantStatus,
+  type AnthropicResetGrantStatus,
+} from '@/services/api/claudeResetGrants';
 import { readSubscriptionQuota } from '@/services/api/subscriptionQuota';
 import { normalizeClaudeUsageSnapshot } from '@/services/api/claudeUsage';
 import {
@@ -28,19 +32,24 @@ import {
   formatQuotaResetTime,
   resolveResetMs,
   createStatusError,
+  getQuotaFailure,
   getStatusFromError,
   isClaudeFile,
   isDisabledAuthFile,
 } from '@/utils/quota';
 import { normalizeAuthIndex } from '@/utils/authIndex';
-import type { QuotaProviderData } from '../types';
+import { getQuotaCacheKey } from '@/utils/quota/identity';
+import { useQuotaStore } from '@/stores/useQuotaStore';
+import type { QuotaFetchOptions, QuotaProviderData, QuotaReadOutcome } from '../types';
 
-export type ClaudeQuotaData = {
+export type ClaudeQuotaData = QuotaReadOutcome & {
   windows: ClaudeQuotaWindow[];
   extraUsage?: ClaudeExtraUsage | null;
   planType?: string | null;
   dollarWindows: ClaudeDollarWindow[];
   observedAt: string;
+  /** Undefined when the hub does not supply reset grants (older hub). */
+  resetGrants?: AnthropicResetGrantStatus | null;
 };
 
 export const hasClaudeUsageData = (quota?: ClaudeQuotaState): boolean =>
@@ -206,28 +215,45 @@ export const resolveClaudePlanType = (profile: ClaudeProfileResponse | null): st
   return null;
 };
 
-const fetchClaudeQuota = async (file: AuthFileItem, t: TFunction): Promise<ClaudeQuotaData> => {
+const readClaudePlanType = async (authIndex: string): Promise<string | null> => {
+  try {
+    const response = await apiCallApi.request({
+      authIndex,
+      method: 'GET',
+      url: CLAUDE_PROFILE_URL,
+      header: { ...CLAUDE_REQUEST_HEADERS },
+    });
+    return response.statusCode >= 200 && response.statusCode < 300
+      ? resolveClaudePlanType(parseClaudeProfilePayload(response.body ?? response.bodyText))
+      : null;
+  } catch {
+    return null;
+  }
+};
+
+const fetchClaudeQuota = async (
+  file: AuthFileItem,
+  t: TFunction,
+  options: QuotaFetchOptions = {}
+): Promise<ClaudeQuotaData> => {
   const rawAuthIndex = file['auth_index'] ?? file.authIndex;
   const authIndex = normalizeAuthIndex(rawAuthIndex);
   if (!authIndex) {
     throw new Error(t('claude_quota.missing_auth_index'));
   }
 
-  const [usageResult, profileResult] = await Promise.allSettled([
-    readSubscriptionQuota('claude', authIndex, file.name),
-    apiCallApi.request({
-      authIndex,
-      method: 'GET',
-      url: CLAUDE_PROFILE_URL,
-      header: { ...CLAUDE_REQUEST_HEADERS },
-    }),
-  ]);
-
-  if (usageResult.status === 'rejected') {
-    throw createStatusError(t('common.quota_read_failed'), getStatusFromError(usageResult.reason));
-  }
-
-  const { quota, observedAt } = usageResult.value;
+  const { quota, observedAt, failure, resetGrants } = await readSubscriptionQuota(
+    'claude',
+    authIndex,
+    file.name,
+    options
+  ).catch((error: unknown) => {
+    throw createStatusError(
+      t('common.quota_read_failed'),
+      getStatusFromError(error),
+      getQuotaFailure(error)
+    );
+  });
   const payload = parseClaudeUsagePayload(quota);
   if (!payload) {
     throw new Error(t('claude_quota.empty_windows'));
@@ -244,14 +270,13 @@ const fetchClaudeQuota = async (file: AuthFileItem, t: TFunction): Promise<Claud
       window.id !== 'cloud-session-credits' ||
       !dollarWindows.some((balance) => balance.key === 'iguana_necktie')
   );
+  // The plan rarely changes, so it costs a provider read only when unknown or asked for, and
+  // never while the provider is refusing reads.
+  const knownPlan = useQuotaStore.getState().claudeQuota[getQuotaCacheKey(file)]?.planType ?? null;
   const planType =
-    profileResult.status === 'fulfilled' &&
-    profileResult.value.statusCode >= 200 &&
-    profileResult.value.statusCode < 300
-      ? resolveClaudePlanType(
-          parseClaudeProfilePayload(profileResult.value.body ?? profileResult.value.bodyText)
-        )
-      : null;
+    failure || (knownPlan && !options.refresh)
+      ? knownPlan
+      : ((await readClaudePlanType(authIndex)) ?? knownPlan);
 
   return {
     windows,
@@ -259,6 +284,9 @@ const fetchClaudeQuota = async (file: AuthFileItem, t: TFunction): Promise<Claud
     dollarWindows,
     observedAt,
     planType,
+    failure,
+    resetGrants:
+      resetGrants === undefined ? undefined : parseAnthropicResetGrantStatus(resetGrants),
   };
 };
 
@@ -277,6 +305,7 @@ export const CLAUDE_CONFIG: QuotaProviderData<ClaudeQuotaState, ClaudeQuotaData>
     planType: data.planType,
     dollarWindows: data.dollarWindows,
     observedAt: data.observedAt,
+    resetGrants: data.resetGrants,
     stale: false,
   }),
   buildErrorState: (message, status) => ({

@@ -6,7 +6,9 @@ import styles from './QuotaHeader.module.scss';
 export type QuotaHeaderProps = {
   totalCount: number;
   loadedCount: number;
+  /** Accounts whose last read failed; those needing sign-in are counted apart. */
   attentionCount: number;
+  signInCount?: number;
   /** True while the grid shows only the accounts that need attention. */
   attentionActive?: boolean;
   onToggleAttention?: () => void;
@@ -27,6 +29,7 @@ export function QuotaHeader(props: QuotaHeaderProps) {
     totalCount,
     loadedCount,
     attentionCount,
+    signInCount = 0,
     attentionActive = false,
     onToggleAttention,
     refreshing,
@@ -36,6 +39,28 @@ export function QuotaHeader(props: QuotaHeaderProps) {
   const { t } = useTranslation();
   // 批量结果陆续落地时，「已加载」是页面上唯一滚动的数字
   const displayLoadedCount = useCountUp(loadedCount);
+
+  const renderAttention = (key: 'meta_sign_in' | 'meta_attention', count: number) =>
+    count > 0 && (
+      <span className={styles.metaItem}>
+        <span className={styles.metaDot} aria-hidden="true">
+          ·
+        </span>
+        {onToggleAttention ? (
+          <button
+            type="button"
+            className={`${styles.metaAttention} ${styles.metaAttentionButton}`}
+            aria-pressed={attentionActive}
+            title={t('quota_management.attention_show')}
+            onClick={onToggleAttention}
+          >
+            {t(`quota_management.${key}`, { count })}
+          </button>
+        ) : (
+          <span className={styles.metaAttention}>{t(`quota_management.${key}`, { count })}</span>
+        )}
+      </span>
+    );
 
   return (
     <header className={styles.header}>
@@ -47,6 +72,7 @@ export function QuotaHeader(props: QuotaHeaderProps) {
           <span className={styles.metaTotal}>
             {t('quota_management.meta_credentials', { count: totalCount })}
           </span>
+          {renderAttention('meta_sign_in', signInCount)}
           {/* Each separator travels with the item after it, so a wrap never strands a dot. */}
           <span className={styles.metaItem}>
             <span className={styles.metaDot} aria-hidden="true">
@@ -56,28 +82,7 @@ export function QuotaHeader(props: QuotaHeaderProps) {
               {t('quota_management.meta_loaded', { count: displayLoadedCount })}
             </span>
           </span>
-          {attentionCount > 0 && (
-            <span className={styles.metaItem}>
-              <span className={styles.metaDot} aria-hidden="true">
-                ·
-              </span>
-              {onToggleAttention ? (
-                <button
-                  type="button"
-                  className={`${styles.metaAttention} ${styles.metaAttentionButton}`}
-                  aria-pressed={attentionActive}
-                  title={t('quota_management.attention_show')}
-                  onClick={onToggleAttention}
-                >
-                  {t('quota_management.meta_attention', { count: attentionCount })}
-                </button>
-              ) : (
-                <span className={styles.metaAttention}>
-                  {t('quota_management.meta_attention', { count: attentionCount })}
-                </span>
-              )}
-            </span>
-          )}
+          {renderAttention('meta_attention', attentionCount)}
         </p>
       </div>
       <div className={styles.actions} data-reveal>

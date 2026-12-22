@@ -65,7 +65,11 @@ import { useQuotaActions } from './hooks/useQuotaActions';
 import { useQuotaBatchLoader } from './hooks/useQuotaBatchLoader';
 import { useQuotaAutoRevalidate } from './hooks/useQuotaAutoRevalidate';
 import { readQuotaUiState, writeQuotaUiState } from './uiState';
-import { attentionSettled, attentionSnapshot } from './attention';
+import { attentionSettled, attentionSnapshot, lastReadFailed } from './attention';
+import { selectRefreshTargets } from './autoRevalidate';
+import { quotaView } from './readState';
+import { useAccountSignIn } from '@/features/oauth/hooks/useAccountSignIn';
+import { partitionFirst } from '@/utils/helpers';
 import styles from './QuotaPage.module.scss';
 
 const TAB_IDS: string[] = ['all', ...QUOTA_TAB_ORDER];
@@ -199,6 +203,13 @@ export function QuotaPage() {
     [quotaByType]
   );
 
+  /** Known from the credential list, or found out by the last read. */
+  const needsSignIn = useCallback(
+    (entry: QuotaFileEntry) =>
+      quotaView(entry.file, getQuota(entry)).failure?.kind === 'sign_in_required',
+    [getQuota]
+  );
+
   /* ---------- 归类 / 过滤 / 排序 / 分页 ---------- */
 
   // 只在「最快恢复优先」下订阅分钟时钟。默认序下不门控的话，pageItems 每分钟
@@ -235,8 +246,14 @@ export function QuotaPage() {
     [entries]
   );
   const attentionStates = useMemo(
-    () => new Map(entries.map((entry) => [attentionKey(entry), getQuota(entry)])),
-    [entries, getQuota]
+    () =>
+      new Map(
+        entries.map((entry) => [
+          attentionKey(entry),
+          needsSignIn(entry) ? { status: 'error' } : getQuota(entry),
+        ])
+      ),
+    [entries, getQuota, needsSignIn]
   );
   const searchedEntries = useMemo(
     () => filterEntriesBySearch(filterEntriesByTab(entries, tab), search),
@@ -260,8 +277,9 @@ export function QuotaPage() {
   );
   // 排序在分页之前：否则「最快恢复」只在当前页内成立。
   const sortedEntries = useMemo(
-    () => sortQuotaEntries(filteredEntries, sortMode, resolveNextRecovery),
-    [filteredEntries, sortMode, resolveNextRecovery]
+    () =>
+      partitionFirst(sortQuotaEntries(filteredEntries, sortMode, resolveNextRecovery), needsSignIn),
+    [filteredEntries, needsSignIn, sortMode, resolveNextRecovery]
   );
 
   const { pageItems, currentPage, totalPages } = useMemo(
@@ -274,12 +292,15 @@ export function QuotaPage() {
     () =>
       attentionOnly
         ? paginate(
-            sortQuotaEntries(searchedEntries, sortMode, resolveNextRecovery),
+            partitionFirst(
+              sortQuotaEntries(searchedEntries, sortMode, resolveNextRecovery),
+              needsSignIn
+            ),
             page,
             QUOTA_PAGE_SIZE
           ).pageItems
         : pageItems,
-    [attentionOnly, searchedEntries, sortMode, resolveNextRecovery, page, pageItems]
+    [attentionOnly, searchedEntries, needsSignIn, sortMode, resolveNextRecovery, page, pageItems]
   );
 
   const handleTabChange = useCallback((next: string) => {
@@ -333,16 +354,18 @@ export function QuotaPage() {
     [t]
   );
 
-  const { loadedCount, attentionCount } = useMemo(() => {
+  const { loadedCount, attentionCount, signInCount } = useMemo(() => {
     let loaded = 0;
+    let signIn = 0;
     let attention = 0;
     entries.forEach((entry) => {
-      const status = quotaByType[entry.type][getQuotaCacheKey(entry.file)]?.status;
-      if (status === 'success') loaded += 1;
-      else if (status === 'error') attention += 1;
+      const state = getQuota(entry);
+      if (needsSignIn(entry)) signIn += 1;
+      else if (lastReadFailed(state)) attention += 1;
+      else if (state?.status === 'success') loaded += 1;
     });
-    return { loadedCount: loaded, attentionCount: attention };
-  }, [entries, quotaByType]);
+    return { loadedCount: loaded, attentionCount: attention, signInCount: signIn };
+  }, [entries, getQuota, needsSignIn]);
 
   // 剪枝：文件列表落定后，各 provider 缓存只保留仍存在的凭证
   useEffect(() => {
@@ -375,8 +398,20 @@ export function QuotaPage() {
   /* ---------- 加载与操作 ---------- */
 
   const { batchLoading, loadQuota } = useQuotaBatchLoader();
-  const { resettingQuotaName, refreshQuota, resetQuota } = useQuotaActions(
+  const { resettingQuotaName, refreshQuota, resetQuota, settleReset } = useQuotaActions(
     disableControls,
+    labelForFile
+  );
+
+  const { signInHandler, signInDialog } = useAccountSignIn(
+    files,
+    useCallback(
+      (file) => {
+        useQuotaStore.getState().clearQuotaCache([file.name]);
+        void loadFiles();
+      },
+      [loadFiles]
+    ),
     labelForFile
   );
 
@@ -412,9 +447,18 @@ export function QuotaPage() {
         disableControls
       )
     ) {
-      void loadQuota(pageItems);
+      void loadQuota(selectRefreshTargets(pageItems, getQuota, Date.now()), { refresh: true });
     }
-  }, [disableControls, error, filesGeneration, loading, loadQuota, pageItems, sessionGeneration]);
+  }, [
+    disableControls,
+    error,
+    filesGeneration,
+    getQuota,
+    loading,
+    loadQuota,
+    pageItems,
+    sessionGeneration,
+  ]);
 
   useDevinQuotaAutoLoad(
     loaderItems,
@@ -481,6 +525,10 @@ export function QuotaPage() {
         onToggleGlance={() => toggleExpandedCard(key)}
         onRefresh={() => void refreshQuota(entry.file, QUOTA_ADAPTERS[entry.type])}
         onReset={(creditId) => resetQuota(entry.file, QUOTA_ADAPTERS[entry.type], creditId)}
+        onResetClaimed={(cooldownCleared) =>
+          settleReset(entry.file, QUOTA_ADAPTERS[entry.type], cooldownCleared)
+        }
+        onSignIn={signInHandler(entry.file)}
       />
     );
   };
@@ -493,6 +541,7 @@ export function QuotaPage() {
         totalCount={entries.length}
         loadedCount={loadedCount}
         attentionCount={attentionCount}
+        signInCount={signInCount}
         attentionActive={attentionOnly}
         onToggleAttention={toggleAttention}
         refreshing={loading || batchLoading}
@@ -688,6 +737,7 @@ export function QuotaPage() {
           resolvedTheme={resolvedTheme}
         />
       </section>
+      {signInDialog}
     </div>
   );
 }

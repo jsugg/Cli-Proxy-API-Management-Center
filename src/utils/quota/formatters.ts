@@ -3,7 +3,7 @@
  */
 
 import type { TFunction } from 'i18next';
-import type { CodexUsageWindow } from '@/types';
+import type { CodexUsageWindow, QuotaReadFailure } from '@/types';
 import { normalizeNumberValue } from './parsers';
 import { formatInstantShort } from './relativeTime';
 
@@ -35,13 +35,21 @@ export function formatCodexResetLabel(window?: CodexUsageWindow | null): string 
   return '-';
 }
 
-export function createStatusError(message: string, status?: number): Error & { status?: number } {
-  const error = new Error(message) as Error & { status?: number };
+export function createStatusError(
+  message: string,
+  status?: number,
+  failure?: QuotaReadFailure
+): Error & { status?: number; failure?: QuotaReadFailure } {
+  const error = new Error(message) as Error & { status?: number; failure?: QuotaReadFailure };
   if (status !== undefined) {
     error.status = status;
   }
+  if (failure) error.failure = failure;
   return error;
 }
+
+export const getQuotaFailure = (err: unknown): QuotaReadFailure | undefined =>
+  err instanceof Error ? (err as { failure?: QuotaReadFailure }).failure : undefined;
 
 export function getStatusFromError(err: unknown): number | undefined {
   if (typeof err === 'object' && err !== null && 'status' in err) {

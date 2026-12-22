@@ -37,6 +37,8 @@ export interface OAuthFlowDialogProps {
   /** 提供商专属文案：`auth_login.<id>_<suffix>` 或插件模板。 */
   text: (suffix: string) => string;
   supportsCallback: boolean;
+  /** Signing an existing account in again, from its own card. */
+  account?: boolean;
   /** 赞助商：品牌蓝主按钮 + 提示行里的注册链接。 */
   sponsor?: { url: string; label: string };
   onStart: () => void;
@@ -67,11 +69,15 @@ export function OAuthFlowDialog(props: OAuthFlowDialogProps) {
   );
 }
 
-function ProviderHint({ text, sponsor }: Pick<OAuthFlowDialogProps, 'text' | 'sponsor'>) {
+function ProviderHint({
+  text,
+  sponsor,
+  account,
+}: Pick<OAuthFlowDialogProps, 'text' | 'sponsor' | 'account'>) {
   const { t } = useTranslation();
   return (
     <p className={styles.hint}>
-      {text('oauth_hint')}
+      {account ? t('auth_login.account_hint') : text('oauth_hint')}
       {sponsor && (
         <>
           {' '}
@@ -99,7 +105,7 @@ function FlowBody(props: OAuthFlowDialogProps & { view: Exclude<FlowView, 'succe
   if (view !== 'flow') {
     return (
       <div className={styles.stack}>
-        <ProviderHint text={text} sponsor={props.sponsor} />
+        <ProviderHint text={text} sponsor={props.sponsor} account={props.account} />
         {view === 'failed' && (
           <div className={styles.alert} role="alert">
             {text('oauth_status_error')} {state.error || ''}
@@ -116,7 +122,7 @@ function FlowBody(props: OAuthFlowDialogProps & { view: Exclude<FlowView, 'succe
 
   return (
     <div className={styles.stack}>
-      <ProviderHint text={text} sponsor={props.sponsor} />
+      <ProviderHint text={text} sponsor={props.sponsor} account={props.account} />
       {state.proxyUrl && (
         <p className={styles.proxyNote}>
           <span>{t('auth_login.login_proxy_in_use')}</span>
@@ -186,10 +192,26 @@ function Step({
   );
 }
 
-function OpenStep({ state, text }: OAuthFlowDialogProps) {
+function OpenStep({ providerId, state, text, onStart }: OAuthFlowDialogProps) {
   const { t } = useTranslation();
   const url = state.url;
   const parts = url ? splitAuthUrl(url) : null;
+
+  if (!url && state.state) {
+    return (
+      <Step title={t('auth_login.step_open_auth_page')}>
+        <p className={styles.stepHint}>{t('auth_login.resumed_hint')}</p>
+        {/* Devin's session must be cancelled first, from the status bar. */}
+        {providerId !== 'devin' && (
+          <div>
+            <button type="button" className={styles.secondary} onClick={onStart}>
+              {t('auth_login.restart_login')}
+            </button>
+          </div>
+        )}
+      </Step>
+    );
+  }
 
   return (
     <Step title={t('auth_login.step_open_auth_page')}>
@@ -219,6 +241,10 @@ function OpenStep({ state, text }: OAuthFlowDialogProps) {
   );
 }
 
+const isLoopbackPage = () =>
+  typeof window !== 'undefined' &&
+  ['localhost', '127.0.0.1', '[::1]'].includes(window.location?.hostname);
+
 function CallbackStep({
   providerId,
   state,
@@ -231,7 +257,8 @@ function CallbackStep({
   const feedbackId = useId();
   const isXai = providerId === 'xai';
   const isDevin = providerId === 'devin';
-  const disabled = !state.url || (isDevin && (state.cancelling || state.status !== 'waiting'));
+  const disabled =
+    !(state.url || state.state) || (isDevin && (state.cancelling || state.status !== 'waiting'));
   const hintKey = isXai
     ? 'auth_login.xai_callback_hint'
     : isDevin
@@ -258,7 +285,12 @@ function CallbackStep({
     <Step
       title={t(isXai ? 'auth_login.xai_callback_label' : 'auth_login.oauth_callback_label')}
       titleFor={inputId}
-      aside={<span className={styles.optional}>{t('auth_login.optional_step')}</span>}
+      aside={
+        // The redirect only reaches the hub by itself from a browser on the hub's own machine.
+        isLoopbackPage() ? (
+          <span className={styles.optional}>{t('auth_login.optional_step')}</span>
+        ) : undefined
+      }
     >
       <p className={styles.stepHint} id={hintId}>
         {t(hintKey)}
@@ -278,6 +310,8 @@ function CallbackStep({
           placeholder={t(placeholderKey)}
           disabled={disabled}
           autoComplete="off"
+          autoCapitalize="none"
+          inputMode="url"
           spellCheck={false}
           aria-invalid={feedback?.tone === 'error'}
           aria-describedby={feedback ? `${feedbackId} ${hintId}` : hintId}
@@ -310,7 +344,7 @@ function FlowStatusBar({ providerId, state, text, onStart, onCancel }: OAuthFlow
   const { t } = useTranslation();
   const isDevin = providerId === 'devin';
   const failed = state.status === 'error';
-  const generating = !failed && !state.url;
+  const generating = !failed && !state.url && !state.state;
   // Devin 会话在服务端可能仍挂着：必须先取消才能重开
   const canCancel = isDevin && Boolean(state.state);
 
@@ -353,7 +387,7 @@ function FlowStatusBar({ providerId, state, text, onStart, onCancel }: OAuthFlow
   );
 }
 
-function SuccessView({ text, onStart, onViewAuthFiles }: OAuthFlowDialogProps) {
+function SuccessView({ text, account, onStart, onViewAuthFiles, onClose }: OAuthFlowDialogProps) {
   const { t } = useTranslation();
   return (
     <div className={styles.result} role="status">
@@ -364,12 +398,20 @@ function SuccessView({ text, onStart, onViewAuthFiles }: OAuthFlowDialogProps) {
       <div className={styles.resultTitle}>{text('oauth_status_success')}</div>
       <p className={styles.resultHint}>{t('auth_login.success_saved_hint')}</p>
       <div className={styles.resultActions}>
-        <button type="button" className={styles.secondary} onClick={onViewAuthFiles}>
-          {t('auth_login.view_auth_files')}
-        </button>
-        <button type="button" className={styles.primary} onClick={onStart}>
-          {t('auth_login.login_another_account')}
-        </button>
+        {account ? (
+          <button type="button" className={styles.primary} onClick={onClose}>
+            {t('common.close')}
+          </button>
+        ) : (
+          <>
+            <button type="button" className={styles.secondary} onClick={onViewAuthFiles}>
+              {t('auth_login.view_auth_files')}
+            </button>
+            <button type="button" className={styles.primary} onClick={onStart}>
+              {t('auth_login.login_another_account')}
+            </button>
+          </>
+        )}
       </div>
     </div>
   );

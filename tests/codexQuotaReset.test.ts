@@ -48,11 +48,11 @@ function setup(body: unknown, statusCode = 200) {
 
 describe('Codex reset gateway cooldown', () => {
   test.each(['reset', 'already_redeemed'])(
-    'clears only after confirmed %s, before reads',
+    'clears only after confirmed %s, and leaves reading the new numbers to the card',
     async (code) => {
       const { calls, clear } = setup({ code, windows_reset: 0 });
-      await reset();
-      expect(calls).toEqual(['consume', 'clear', 'observe', 'read']);
+      expect(await reset()).toEqual({ cooldownCleared: true });
+      expect(calls).toEqual(['consume', 'clear']);
       expect(clear).toHaveBeenCalledTimes(1);
       expect(clear).toHaveBeenCalledWith('test-index');
     }
@@ -73,21 +73,40 @@ describe('Codex reset gateway cooldown', () => {
   test('does not clear on transport failure', async () => {
     const { request, clear } = setup({});
     request.mockRejectedValue(new Error('timeout'));
-    await expect(reset()).rejects.toThrow('timeout');
+    await expect(reset()).rejects.toThrow('codex_quota.reset_not_confirmed');
     expect(clear).not.toHaveBeenCalled();
   });
 
-  test('directs cooldown failures to manual clearing, without another consume', async () => {
+  test('a retry after an unknown outcome repeats the claim instead of making a second one', async () => {
+    const { request } = setup({ code: 'reset' });
+    const ids = () =>
+      request.mock.calls.map(
+        ([payload]) =>
+          (JSON.parse(String(payload.data)) as Record<string, string>).redeem_request_id
+      );
+    const succeed = request.getMockImplementation()!;
+    request.mockRejectedValue(new Error('timeout'));
+    await reset().catch(() => undefined);
+    request.mockResolvedValue(response({}, 502));
+    await reset().catch(() => undefined);
+    request.mockImplementation(succeed);
+    await reset();
+    expect(new Set(ids()).size).toBe(1);
+    await reset();
+    expect(new Set(ids()).size).toBe(2);
+  });
+
+  test('a cooldown failure is not a failed reset, and never consumes again', async () => {
     const { request, clear } = setup({ code: 'reset' });
     clear.mockRejectedValue(new Error('offline'));
-    await expect(reset()).rejects.toThrow('codex_quota.reset_cooldown_failed');
+    expect(await reset()).toEqual({ cooldownCleared: false });
     expect(request).toHaveBeenCalledTimes(1);
   });
 
   test('rejects mismatched cooldown acknowledgements', async () => {
     const { clear } = setup({ code: 'reset' });
     clear.mockResolvedValue({ status: 'ok', auth_index: 'other-index', recovered: true });
-    await expect(reset()).rejects.toThrow('codex_quota.reset_cooldown_failed');
+    expect(await reset()).toEqual({ cooldownCleared: false });
   });
 
   test('does not clear after connection changes during redemption', async () => {
@@ -96,7 +115,7 @@ describe('Codex reset gateway cooldown', () => {
       .mockReturnValueOnce(1)
       .mockReturnValue(2);
     mocks.push(revision);
-    await expect(reset()).rejects.toThrow('codex_quota.reset_cooldown_failed');
+    expect(await reset()).toEqual({ cooldownCleared: false });
     expect(clear).not.toHaveBeenCalled();
   });
 });

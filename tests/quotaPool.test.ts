@@ -171,6 +171,18 @@ describe('quota pool summaries', () => {
     ).toBeTrue();
     expect(pool.windows.every((window) => window.remainingPercent === null)).toBeTrue();
   });
+  test('an untouched window without a reset time is a full one, not an unknown one', () => {
+    const untouched = { ...quota(0).windows[0], resetAtMs: null };
+    const read = (used: number) =>
+      buildQuotaPools(
+        [entry('a')],
+        () => quota(0, { windows: [{ ...untouched, usedPercent: used }] }),
+        now
+      )[0].windows[0];
+    expect(read(0)).toMatchObject({ known: 1, remainingPercent: 100, nextResetAtMs: null });
+    expect(read(40)).toMatchObject({ known: 0, remainingPercent: null });
+  });
+
   test('reports an unweighted mean, coverage and nearest reset without summing capacity', () => {
     const entries = [entry('a'), entry('b'), entry('unloaded')];
     const states = { a: quota(20), b: quota(60) };

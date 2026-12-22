@@ -123,6 +123,22 @@ export function NotificationContainer() {
   const notifications = useNotificationStore((state) => state.notifications);
   const [rendered, setRendered] = useState<AnimatedNotification[]>(notifications);
   const returnFocusRef = useRef<HTMLElement | null>(null);
+  const containerRef = useRef<HTMLElement>(null);
+
+  // Phones reserve this height in the page, so toasts never lie over its content.
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container || typeof ResizeObserver === 'undefined') return;
+    const root = document.documentElement;
+    const observer = new ResizeObserver(() =>
+      root.style.setProperty('--toast-space', `${container.offsetHeight}px`)
+    );
+    observer.observe(container);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty('--toast-space');
+    };
+  }, []);
 
   useEffect(() => {
     setRendered((previous) => {
@@ -145,6 +161,7 @@ export function NotificationContainer() {
 
   return (
     <section
+      ref={containerRef}
       className={styles.container}
       aria-label={t('notification.region_label')}
       onFocusCapture={(event) => {

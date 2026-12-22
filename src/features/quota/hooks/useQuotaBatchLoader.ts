@@ -11,11 +11,11 @@
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { captureQuotaCacheGeneration, commitIfQuotaCacheCurrent } from '@/stores';
-import { getStatusFromError } from '@/utils/quota';
 import { getQuotaCacheKey } from '@/utils/quota/identity';
 import type { QuotaFileEntry } from '../logic';
 import { QUOTA_ADAPTERS, getQuotaSetter, type QuotaCardState } from '../providers';
 import { enrichQuotaInBackground } from '../quotaEnrichment';
+import { failedQuotaState, settledQuotaState, withBackgroundFailure } from '../readState';
 import type { QuotaProviderType } from '../providers/types';
 
 interface BatchFetchResult {
@@ -23,8 +23,7 @@ interface BatchFetchResult {
   cacheKey: string;
   status: 'success' | 'error';
   data?: unknown;
-  error?: string;
-  errorStatus?: number;
+  error?: unknown;
 }
 
 export function useQuotaBatchLoader() {
@@ -34,7 +33,10 @@ export function useQuotaBatchLoader() {
   const requestIdRef = useRef(0);
 
   const loadQuota = useCallback(
-    async (targets: QuotaFileEntry[], options: { background?: boolean } = {}) => {
+    async (
+      targets: QuotaFileEntry[],
+      options: { background?: boolean; refresh?: boolean } = {}
+    ) => {
       if (loadingRef.current) return;
       // Background revalidation keeps a usable cached reading on screen until a newer one lands.
       const keepCached = (state: QuotaCardState | undefined) =>
@@ -73,17 +75,10 @@ export function useQuotaBatchLoader() {
               entries.map(async ({ file }): Promise<BatchFetchResult> => {
                 const cacheKey = getQuotaCacheKey(file);
                 try {
-                  const data = await adapter.fetchQuota(file, t);
+                  const data = await adapter.fetchQuota(file, t, { refresh: options.refresh });
                   return { name: file.name, cacheKey, status: 'success', data };
                 } catch (err: unknown) {
-                  const message = err instanceof Error ? err.message : t('common.unknown_error');
-                  return {
-                    name: file.name,
-                    cacheKey,
-                    status: 'error',
-                    error: message,
-                    errorStatus: getStatusFromError(err),
-                  };
+                  return { name: file.name, cacheKey, status: 'error', error: err };
                 }
               })
             );
@@ -97,15 +92,16 @@ export function useQuotaBatchLoader() {
                 commitIfQuotaCacheCurrent(
                   cacheGeneration,
                   () => {
-                    // A failed background read must not replace a valid cached reading.
-                    if (result.status === 'error' && keepCached(prev[result.cacheKey])) return;
-                    nextState[result.cacheKey] =
-                      result.status === 'success'
-                        ? adapter.buildSuccessState(result.data)
-                        : adapter.buildErrorState(
-                            result.error || t('common.unknown_error'),
-                            result.errorStatus
-                          );
+                    const cached = prev[result.cacheKey];
+                    if (result.status === 'success') {
+                      nextState[result.cacheKey] = settledQuotaState(adapter, result.data);
+                    } else {
+                      const failed = failedQuotaState(adapter, result.error, t);
+                      // A failed background read must not replace a valid cached reading.
+                      nextState[result.cacheKey] = keepCached(cached)
+                        ? withBackgroundFailure(cached, failed)
+                        : failed;
+                    }
                     committedStates.set(result.cacheKey, nextState[result.cacheKey]);
                   },
                   result.name

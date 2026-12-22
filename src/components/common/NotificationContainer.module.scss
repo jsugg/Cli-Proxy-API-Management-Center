@@ -154,6 +154,16 @@
   }
 }
 
+/* On phones a toast sits below the header controls, and the page moves down by its height
+ * (--toast-space, see layout.scss), so it covers neither the controls nor a card. */
+@media (max-width: $breakpoint-mobile) {
+  :global(body:has(.app-shell)) .container {
+    top: var(--header-height, 74px);
+    max-height: calc(100dvh - var(--header-height, 74px) - 1rem);
+    padding-bottom: 0.75rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .notification,
   .notification[data-exiting] {

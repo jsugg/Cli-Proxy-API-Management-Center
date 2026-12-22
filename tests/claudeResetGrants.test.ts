@@ -746,18 +746,16 @@ test('card retains one dialog trigger with explicit selection and no second conf
   expect(dialog).toContain('!props.selected || !props.canRedeemGrant(props.selected)');
 });
 
-test('cooldown clear failures reuse existing messages without new locale keys', async () => {
+test('a spent reset is reported by the card, never as a toast', async () => {
   const hook = await Bun.file('src/features/quota/providers/claude/ClaudeResetGrants.tsx').text();
-  expect(hook).toContain("answer.code === 'cooldown_clear_failed'");
-  expect(hook).toContain("t('auth_files.cooldown_reset_failed', {");
-  expect(hook).toContain("message: t('common.unknown_error')");
-  for (const language of ['en', 'zh-CN', 'zh-TW', 'ru', 'vi', 'ko', 'tr']) {
-    const locale = await Bun.file(`src/i18n/locales/${language}.json`).json();
-    expect(locale.claude_reset.cooldown_clear_failed).toBeUndefined();
-    expect(locale.auth_files.cooldown_reset_failed).toContain('{{name}}');
-    expect(locale.auth_files.cooldown_reset_failed).toContain('{{message}}');
-    expect(typeof locale.common.unknown_error).toBe('string');
-  }
+  const claimed = hook.slice(
+    hook.indexOf('if (\n        !answer.unresolved'),
+    hook.indexOf('return;', hook.indexOf('claimed = true'))
+  );
+  expect(claimed).toContain("onClaimed(answer.code !== 'cooldown_clear_failed')");
+  expect(claimed).not.toContain('showNotification');
+  // A background refresh during the claim must not swallow its outcome.
+  expect(hook).toContain('keyRef.current === key');
 });
 
 test('account reads map upstream 429 to a sanitized typed rate-limit failure', async () => {

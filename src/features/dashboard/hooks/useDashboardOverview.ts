@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { authFilesApi } from '@/services/api';
 import { useAuthStore, useConfigStore, useModelsStore } from '@/stores';
+import { summarizeAvailability } from '@/features/authFiles/availability';
+import { useAccountReadings } from '@/features/quota/hooks/useAccountReadings';
 import { useApiKeysForModels } from '@/hooks/useApiKeysForModels';
 import { useProviderRecentRequests } from '@/components/providers/hooks/useProviderRecentRequests';
 import {
@@ -242,33 +244,32 @@ export function useDashboardOverview() {
     };
   }, [usageByProvider, authFiles]);
 
+  const readingOf = useAccountReadings();
   const credentials = useMemo<CredentialHealth | null>(() => {
     if (!authFiles) return null;
 
-    let disabled = 0;
-    let unavailable = 0;
     const countsByType = new Map<string, number>();
 
     authFiles.forEach((file) => {
-      if (file.disabled) {
-        disabled += 1;
-      } else if (file.unavailable) {
-        unavailable += 1;
-      }
       const type = providerIdOfAuthFile(file);
       countsByType.set(type, (countsByType.get(type) ?? 0) + 1);
     });
 
+    const { available, limited, attention, disabled } = summarizeAvailability(
+      authFiles,
+      undefined,
+      readingOf
+    );
     return {
       total: authFiles.length,
-      active: authFiles.length - disabled - unavailable,
+      active: available,
       disabled,
-      unavailable,
+      unavailable: limited + attention,
       byType: Array.from(countsByType.entries())
         .map(([type, count]) => ({ type, count }))
         .sort((a, b) => b.count - a.count || a.type.localeCompare(b.type)),
     };
-  }, [authFiles]);
+  }, [authFiles, readingOf]);
 
   const counts = useMemo<DashboardCounts>(
     () => ({

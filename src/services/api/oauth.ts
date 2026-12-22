@@ -9,15 +9,7 @@ import {
 } from '@/utils/providerKeys';
 
 export type BuiltInOAuthProvider =
-  | 'codex'
-  | 'anthropic'
-  | 'antigravity'
-  | 'kimi'
-  | 'kimi-ai'
-  | 'xai'
-  | 'devin'
-  | 'meta'
-  | 'copilot';
+  'codex' | 'anthropic' | 'antigravity' | 'kimi' | 'kimi-ai' | 'xai' | 'devin' | 'meta' | 'copilot';
 
 export interface OAuthStartResponse {
   url: string;
@@ -52,6 +44,8 @@ export interface OAuthStartOptions {
    * only in a POST body; blank values keep the original GET request.
    */
   proxyUrl?: string;
+  /** Sign this existing credential in again, instead of adding an account. */
+  name?: string;
 }
 
 export interface SiwcBindResponse {
@@ -69,6 +63,14 @@ export const oauthApi = {
   startAuth: (provider: string, signal?: AbortSignal, options: OAuthStartOptions = {}) => {
     const providerKey = normalizeProviderForManagementPath(provider);
     const params: Record<string, string | boolean> = { provider: providerKey };
+    if (options.name) {
+      // The owner pastes the final address back, so the hub needs no local callback listener.
+      return apiClient.post<OAuthStartResponse>(
+        '/oauth/auth-url',
+        { ...params, name: options.name, is_webui: false },
+        signal ? { signal } : undefined
+      );
+    }
     if (WEBUI_SUPPORTED.has(providerKey)) {
       params.is_webui = true;
     }

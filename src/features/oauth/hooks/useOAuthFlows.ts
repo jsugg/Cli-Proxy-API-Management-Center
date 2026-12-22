@@ -6,7 +6,8 @@ import { getErrorMessage, isRecord } from '@/utils/helpers';
 import { notifyAuthFilesChanged } from '@/features/authFiles/authFilesEvents';
 import { createOAuthAttempts, type OAuthAttempt } from '../oauthAttempts';
 import { validateDevinCallback } from '../devinOAuth';
-import { resolveCallbackUrl } from '../callbackUrl';
+import { checkCallbackUrl, cleanCallbackInput, resolveCallbackUrl } from '../callbackUrl';
+import { oauthErrorKey } from '../oauthErrors';
 import { isInvalidProxyUrlError, planLoginProxy } from '../loginProxy';
 import {
   buildPluginOAuthProviderCards,
@@ -40,10 +41,18 @@ interface UseOAuthFlowsOptions {
    * 成功态也会保留到对话框关闭，而不是 5 秒后自动清空。
    */
   isFocused: (provider: string) => boolean;
+  /** Sign this credential in again instead of adding an account. */
+  targetName?: string;
+  onCompleted?: () => void;
 }
 
 const SUCCESS_RESET_DELAY_MS = 5000;
 const POLL_INTERVAL_MS = 3000;
+/** A phone drops requests while the owner is on the provider's page. */
+const POLL_TOLERATED_FAILURES = 5;
+
+/** These always end on a localhost address that carries both `code` and `state`. */
+const LOCALHOST_CALLBACK_PROVIDERS = new Set(['anthropic', 'codex', 'antigravity']);
 
 const getAuthKey = (provider: string, suffix: string) =>
   `auth_login.${provider.replace('-', '_')}_${suffix}`;
@@ -80,8 +89,17 @@ export function usePluginOAuthProviders(apiBase: string) {
  * 每个提供商一条独立的登录尝试（attempt）：开始 → 轮询状态 → 成功/失败，
  * 可选的手动回调提交与 Devin 会话取消。尝试失效后，已发出的请求落地也不再写状态。
  */
-export function useOAuthFlows({ providerCards, isFocused }: UseOAuthFlowsOptions) {
+export function useOAuthFlows({
+  providerCards,
+  isFocused,
+  targetName,
+  onCompleted,
+}: UseOAuthFlowsOptions) {
   const { t } = useTranslation();
+  const describeError = (message: string | undefined) => {
+    const key = oauthErrorKey(message);
+    return key ? t(`auth_login.${key}`) : message;
+  };
   const { showNotification } = useNotificationStore();
   const [states, setStates] = useState<Record<string, ProviderFlowState>>({});
   /** 本次会话新增的凭证数（含 Vertex 导入），换连接时归零。 */
@@ -159,6 +177,7 @@ export function useOAuthFlows({ providerCards, isFocused }: UseOAuthFlowsOptions
     const resetAttempt = attempts.current.begin(provider);
     notifyAuthFilesChanged();
     recordCredentialAdded();
+    onCompleted?.();
     updateProviderState(provider, {
       url: undefined,
       state: undefined,
@@ -187,23 +206,24 @@ export function useOAuthFlows({ providerCards, isFocused }: UseOAuthFlowsOptions
           completeProviderAuth(provider);
           notify(provider, providerText(provider, 'oauth_status_success'), 'success');
         } else if (res.status === 'error') {
-          if (provider === 'devin') {
-            // Expired, denied and cancelled states cannot accept another callback.
-            attempt.invalidate();
-            updateProviderState(provider, {
-              url: undefined,
-              state: undefined,
-              callbackUrl: '',
-              callbackSubmitting: false,
-              callbackStatus: undefined,
-              callbackError: undefined,
-              callbackValidation: undefined,
-            });
-          }
-          updateProviderState(provider, { status: 'error', error: res.error, polling: false });
+          // The hub has closed this session: neither its link nor another callback can work.
+          attempt.invalidate();
+          const error = describeError(res.error);
+          updateProviderState(provider, {
+            url: undefined,
+            state: undefined,
+            callbackUrl: '',
+            callbackSubmitting: false,
+            callbackStatus: undefined,
+            callbackError: undefined,
+            callbackValidation: undefined,
+            status: 'error',
+            error,
+            polling: false,
+          });
           notify(
             provider,
-            `${providerText(provider, 'oauth_status_error')} ${res.error || ''}`,
+            `${providerText(provider, 'oauth_status_error')} ${error || ''}`,
             'error'
           );
         }
@@ -216,7 +236,8 @@ export function useOAuthFlows({ providerCards, isFocused }: UseOAuthFlowsOptions
           polling: false,
         });
       },
-      POLL_INTERVAL_MS
+      POLL_INTERVAL_MS,
+      POLL_TOLERATED_FAILURES
     );
   };
 
@@ -301,7 +322,11 @@ export function useOAuthFlows({ providerCards, isFocused }: UseOAuthFlowsOptions
       const res = await oauthApi.startAuth(
         provider,
         attempt.signal,
-        proxyPlan.kind === 'proxy' ? { proxyUrl: proxyPlan.url } : undefined
+        targetName
+          ? { name: targetName }
+          : proxyPlan.kind === 'proxy'
+            ? { proxyUrl: proxyPlan.url }
+            : undefined
       );
       if (!attempt.isCurrent()) return;
       if (!res.state) {
@@ -358,7 +383,10 @@ export function useOAuthFlows({ providerCards, isFocused }: UseOAuthFlowsOptions
     }
     const rejectInput = (key: string) =>
       updateProviderState(provider, { callbackValidation: t(key) });
-    const callbackInput = (states[provider]?.callbackUrl || '').trim();
+    const callbackInput = cleanCallbackInput(
+      states[provider]?.callbackUrl || '',
+      states[provider]?.state
+    );
     if (!callbackInput) {
       rejectInput(
         provider === 'xai'
@@ -371,6 +399,13 @@ export function useOAuthFlows({ providerCards, isFocused }: UseOAuthFlowsOptions
       const callbackError = validateDevinCallback(callbackInput, states[provider]?.state);
       if (callbackError) {
         rejectInput(`auth_login.devin_callback_${callbackError}`);
+        return;
+      }
+    }
+    if (LOCALHOST_CALLBACK_PROVIDERS.has(provider)) {
+      const problem = checkCallbackUrl(callbackInput, states[provider]?.state);
+      if (problem) {
+        rejectInput(`auth_login.${problem}`);
         return;
       }
     }
@@ -402,9 +437,9 @@ export function useOAuthFlows({ providerCards, isFocused }: UseOAuthFlowsOptions
     } catch (err: unknown) {
       if (!attempt.isCurrent()) return;
       const status = getErrorStatus(err);
-      const message = getErrorMessage(err);
+      const message = describeError(getErrorMessage(err));
       const errorMessage =
-        status === 404
+        status === 404 && message === getErrorMessage(err)
           ? t('auth_login.oauth_callback_upgrade_hint', {
               defaultValue: 'Please update CLI Proxy API or check the connection.',
             })

@@ -8,9 +8,15 @@
 import type { ComponentType } from 'react';
 import type { TFunction } from 'i18next';
 import { useQuotaStore } from '@/stores';
-import type { AuthFileItem } from '@/types';
+import type { AuthFileItem, QuotaReadFailure, QuotaResetPending } from '@/types';
 import type { QuotaBodyProps } from '../types';
-import type { QuotaProviderType, QuotaResetOptions, QuotaStore } from './types';
+import type {
+  QuotaFetchOptions,
+  QuotaProviderType,
+  QuotaResetOptions,
+  QuotaResetOutcome,
+  QuotaStore,
+} from './types';
 import { ANTIGRAVITY_CONFIG } from './antigravity/data';
 import { AntigravityQuotaBody } from './antigravity/AntigravityQuotaBody';
 import { CLAUDE_CONFIG } from './claude/data';
@@ -35,15 +41,23 @@ export interface QuotaCardState {
   status: 'idle' | 'loading' | 'success' | 'error';
   error?: string;
   errorStatus?: number;
+  /** Why the last read failed; may accompany a reading that is still shown. */
+  failure?: QuotaReadFailure;
+  resetPending?: QuotaResetPending;
+  observedAt?: string | null;
 }
 
 export interface QuotaAdapter {
   type: QuotaProviderType;
   i18nPrefix: string;
   filterFn: (file: AuthFileItem) => boolean;
-  fetchQuota: (file: AuthFileItem, t: TFunction) => Promise<unknown>;
+  fetchQuota: (file: AuthFileItem, t: TFunction, options?: QuotaFetchOptions) => Promise<unknown>;
   enrichQuota?: (file: AuthFileItem, data: unknown, t: TFunction) => Promise<unknown>;
-  resetQuota?: (file: AuthFileItem, t: TFunction, options?: QuotaResetOptions) => Promise<unknown>;
+  resetQuota?: (
+    file: AuthFileItem,
+    t: TFunction,
+    options?: QuotaResetOptions
+  ) => Promise<QuotaResetOutcome>;
   canResetQuota?: (quota: QuotaCardState) => boolean;
   storeSelector: (state: QuotaStore) => Record<string, QuotaCardState>;
   storeSetter: keyof QuotaStore;

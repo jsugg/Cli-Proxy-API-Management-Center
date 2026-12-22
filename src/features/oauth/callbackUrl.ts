@@ -69,6 +69,49 @@ const buildXaiCallbackUrl = (input: string, state?: string): string | null => {
   return callbackUrl.toString();
 };
 
+const LOOPBACK_WITHOUT_SCHEME = /^(localhost|127\.0\.0\.1)[:/]/i;
+
+/**
+ * What a phone clipboard makes of the final address: whitespace, text around it, or the same
+ * address twice in a row. Of several addresses, the one from this attempt wins. Input without an
+ * address (a bare code) only loses its surrounding whitespace.
+ */
+export const cleanCallbackInput = (input: string, state?: string): string => {
+  const trimmed = input.trim();
+  const compact = trimmed.replace(/\s+/g, '');
+  const start = compact.search(/https?:\/\//i);
+  const text = LOOPBACK_WITHOUT_SCHEME.test(compact)
+    ? `http://${compact}`
+    : start >= 0
+      ? compact.slice(start)
+      : null;
+  const queryStart = text?.indexOf('?') ?? -1;
+  if (!text || queryStart < 0) return text ?? trimmed;
+  // Split only on a repeat of this very address; its query may contain other URLs.
+  const base = text.slice(0, queryStart);
+  const bare = base.replace(/^https?:\/\//i, '');
+  const addresses = text
+    .split(text.includes(base, 1) ? base : bare)
+    .filter((query) => query.startsWith('?'))
+    .map((query) => `${base}${query.replace(/https?:\/\/$/i, '')}`);
+  return (
+    addresses.find((item) => new URL(item).searchParams.get('state') === state) ?? addresses[0]
+  );
+};
+
+/** Locale key for what is wrong with a final address, or null when it can be submitted. */
+export const checkCallbackUrl = (
+  address: string,
+  state?: string
+): 'callback_invalid' | 'callback_state_mismatch' | null => {
+  if (!isAbsoluteHttpUrl(address)) return 'callback_invalid';
+  const params = new URL(address).searchParams;
+  if (!params.get('state') || !(params.get('code') || params.get('error'))) {
+    return 'callback_invalid';
+  }
+  return state && params.get('state') !== state ? 'callback_state_mismatch' : null;
+};
+
 export const resolveCallbackUrl = (
   provider: string,
   input: string,

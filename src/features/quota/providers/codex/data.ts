@@ -14,7 +14,7 @@ import type {
   CodexQuotaWindow,
   CodexUsagePayload,
 } from '@/types';
-import { apiCallApi, authFilesApi, getApiCallErrorMessage } from '@/services/api';
+import { apiCallApi, apiClient, authFilesApi, getApiCallErrorMessage } from '@/services/api';
 import { readSubscriptionQuota } from '@/services/api/subscriptionQuota';
 import { guardConfigConnection } from '@/services/api/configValue';
 import { isRecord } from '@/utils/helpers';
@@ -36,12 +36,21 @@ import {
   resolveCodexSubscriptionActiveUntil,
   formatCodexResetLabel,
   createStatusError,
+  getQuotaFailure,
   getStatusFromError,
   isCodexFile,
   isDisabledAuthFile,
 } from '@/utils/quota';
 import { normalizeAuthIndex } from '@/utils/authIndex';
-import type { QuotaProviderData, QuotaResetOptions } from '../types';
+import { getQuotaCacheKey } from '@/utils/quota/identity';
+import { useQuotaStore } from '@/stores/useQuotaStore';
+import type {
+  QuotaFetchOptions,
+  QuotaProviderData,
+  QuotaReadOutcome,
+  QuotaResetOptions,
+  QuotaResetOutcome,
+} from '../types';
 
 const CODEX_OPTIONAL_REQUEST_TIMEOUT_MS = 8000;
 
@@ -52,7 +61,7 @@ type CodexResetCreditsData = {
   error: string;
 };
 
-export type CodexQuotaData = {
+export type CodexQuotaData = QuotaReadOutcome & {
   observedAt?: string;
   planType: string | null;
   subscriptionActiveUntil: string | number | null;
@@ -417,7 +426,11 @@ const fetchCodexResetCredits = async (
   }
 };
 
-const fetchCodexQuota = async (file: AuthFileItem, t: TFunction): Promise<CodexQuotaData> => {
+const fetchCodexQuota = async (
+  file: AuthFileItem,
+  t: TFunction,
+  options: QuotaFetchOptions = {}
+): Promise<CodexQuotaData> => {
   const rawAuthIndex = file['auth_index'] ?? file.authIndex;
   const authIndex = normalizeAuthIndex(rawAuthIndex);
   if (!authIndex) {
@@ -431,13 +444,17 @@ const fetchCodexQuota = async (file: AuthFileItem, t: TFunction): Promise<CodexQ
 
   const assertConnection = guardConfigConnection();
   const [observation, liveSubscriptionActiveUntil] = await Promise.all([
-    readSubscriptionQuota('codex', authIndex, file.name).catch((error: unknown) => {
-      throw createStatusError(t('common.quota_read_failed'), getStatusFromError(error));
+    readSubscriptionQuota('codex', authIndex, file.name, options).catch((error: unknown) => {
+      throw createStatusError(
+        t('common.quota_read_failed'),
+        getStatusFromError(error),
+        getQuotaFailure(error)
+      );
     }),
     fetchCodexSubscriptionActiveUntil(authIndex, accountId, requestHeader),
   ]);
 
-  const { quota, observedAt } = observation;
+  const { quota, observedAt, failure } = observation;
   const payload = parseCodexUsagePayload(quota);
   if (!payload) {
     throw new Error(t('codex_quota.empty_windows'));
@@ -448,7 +465,16 @@ const fetchCodexQuota = async (file: AuthFileItem, t: TFunction): Promise<CodexQ
   const resetCredits = payload.rate_limit_reset_credits ?? payload.rateLimitResetCredits ?? null;
   const usageResetCreditsData = normalizeCodexResetCreditsPayload(resetCredits);
   assertConnection();
-  const resetCreditsData = await fetchCodexResetCredits(authIndex, requestHeader, t);
+  // The provider just refused a read, so do not ask it for details the card already has.
+  const cached = failure ? useQuotaStore.getState().codexQuota[getQuotaCacheKey(file)] : undefined;
+  const resetCreditsData: CodexResetCreditsData = cached?.observedAt
+    ? {
+        availableCount: cached.rateLimitResetCreditsAvailableCount ?? null,
+        applicableAvailableCount: cached.rateLimitResetCreditsApplicableAvailableCount ?? null,
+        credits: cached.rateLimitResetCredits ?? [],
+        error: '',
+      }
+    : await fetchCodexResetCredits(authIndex, requestHeader, t);
   const resetCreditsCountFromDetails =
     resetCreditsData.credits.length > 0 ? resetCreditsData.credits.length : null;
   const rateLimitResetCreditsAvailableCount =
@@ -464,6 +490,7 @@ const fetchCodexQuota = async (file: AuthFileItem, t: TFunction): Promise<CodexQ
   const windows = buildCodexQuotaWindows(payload, t);
   return {
     observedAt,
+    failure,
     planType,
     subscriptionActiveUntil,
     creditBalance: accountCredits.balance,
@@ -488,6 +515,12 @@ const createCodexRedeemRequestId = (): string => {
   });
 };
 
+/**
+ * Redeem ids whose outcome is unknown. A retry must repeat the id, or a claim that did reach the
+ * provider would spend a second reset.
+ */
+const unresolvedRedeemIds = new Map<string, string>();
+
 const consumeCodexRateLimitResetCredit = async (
   file: AuthFileItem,
   t: TFunction,
@@ -501,16 +534,27 @@ const consumeCodexRateLimitResetCredit = async (
 
   const requestHeader = buildCodexRequestHeader(file);
 
-  const result = await apiCallApi.request({
-    authIndex,
-    method: 'POST',
-    url: CODEX_RATE_LIMIT_RESET_CREDITS_CONSUME_URL,
-    header: requestHeader,
-    data: JSON.stringify({
-      redeem_request_id: createCodexRedeemRequestId(),
-      ...(creditId ? { credit_id: creditId } : {}),
-    }),
-  });
+  const claim = JSON.stringify([apiClient.getConnectionRevision(), authIndex, creditId ?? null]);
+  const redeemId = unresolvedRedeemIds.get(claim) ?? createCodexRedeemRequestId();
+  unresolvedRedeemIds.set(claim, redeemId);
+
+  let result: Awaited<ReturnType<typeof apiCallApi.request>>;
+  try {
+    result = await apiCallApi.request({
+      authIndex,
+      method: 'POST',
+      url: CODEX_RATE_LIMIT_RESET_CREDITS_CONSUME_URL,
+      header: requestHeader,
+      data: JSON.stringify({
+        redeem_request_id: redeemId,
+        ...(creditId ? { credit_id: creditId } : {}),
+      }),
+    });
+  } catch {
+    // The hub may have sent the claim before the connection dropped.
+    throw new Error(t('codex_quota.reset_not_confirmed'));
+  }
+  if (result.statusCode < 500) unresolvedRedeemIds.delete(claim);
 
   if (result.statusCode < 200 || result.statusCode >= 300) {
     throw createStatusError(getApiCallErrorMessage(result), result.statusCode);
@@ -526,7 +570,7 @@ const resetCodexQuota = async (
   file: AuthFileItem,
   t: TFunction,
   options?: QuotaResetOptions
-): Promise<CodexQuotaData> => {
+): Promise<QuotaResetOutcome> => {
   const assertConnection = guardConfigConnection();
   const authIndex = await consumeCodexRateLimitResetCredit(file, t, options?.creditId);
   try {
@@ -537,11 +581,11 @@ const resetCodexQuota = async (
     if (result.status !== 'ok' || result.auth_index !== authIndex) {
       throw new Error('Invalid cooldown reset response');
     }
+    return { cooldownCleared: true };
   } catch {
-    // Redemption already succeeded: direct the operator to the existing clear action.
-    throw new Error(t('codex_quota.reset_cooldown_failed'));
+    // The credit is spent: this must not read as a failed reset.
+    return { cooldownCleared: false };
   }
-  return fetchCodexQuota(file, t);
 };
 
 export const CODEX_CONFIG: QuotaProviderData<CodexQuotaState, CodexQuotaData> = {

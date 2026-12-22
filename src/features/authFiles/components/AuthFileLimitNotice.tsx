@@ -6,7 +6,14 @@ import { resolveTimeZoneLabel } from '@/utils/time/timezone';
 import styles from './AuthFileCard.module.scss';
 
 /** Calm, expected-state copy for a reached usage limit; the raw body stays in Details. */
-export function AuthFileLimitNotice({ availableAt }: { availableAt: number | null }) {
+export function AuthFileLimitNotice({
+  availableAt,
+  partial = false,
+}: {
+  availableAt: number | null;
+  /** Only some of the account's models are at their limit. */
+  partial?: boolean;
+}) {
   const { t, i18n } = useTranslation();
   const now = useNow();
   const known = availableAt !== null && availableAt > now;
@@ -14,14 +21,18 @@ export function AuthFileLimitNotice({ availableAt }: { availableAt: number | nul
     <div className={styles.limitNotice} role="status">
       <IconTimer className={styles.limitIcon} size={14} aria-hidden="true" />
       <span>
-        <strong>{t('auth_files.limit_reached')}</strong>{' '}
+        {partial ? (
+          t('auth_files.limit_some_models')
+        ) : (
+          <strong>{t('auth_files.limit_reached')}</strong>
+        )}{' '}
         {known
-          ? t('auth_files.limit_available_again', {
+          ? t(partial ? 'auth_files.limit_some_models_until' : 'auth_files.limit_available_again', {
               relative: formatRelativeInstant(availableAt, now, i18n.resolvedLanguage),
               time: formatInstantShort(availableAt),
               timezone: resolveTimeZoneLabel(),
             })
-          : t('auth_files.limit_renews_automatically')}
+          : !partial && t('auth_files.limit_renews_automatically')}
       </span>
     </div>
   );

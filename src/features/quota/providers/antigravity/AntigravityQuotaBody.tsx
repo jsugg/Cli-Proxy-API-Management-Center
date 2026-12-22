@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import type { AntigravityQuotaState, AntigravityQuotaSubscription } from '@/types';
+import { hasRenewedSince } from '@/utils/quota';
 import { planValueClassForTier, resolveAntigravityCardTier } from '../../cardTier';
 import { QuotaMeter } from '../../components/QuotaMeter';
 import { collectQuotaRowInstants, pickUrgentRowId } from '../../resetSchedule';
@@ -176,12 +177,15 @@ export function AntigravityQuotaBody({ quota, classes }: QuotaBodyProps<Antigrav
               </div>
               {group.buckets.map((bucket, index) => {
                 const clamped = Math.max(0, Math.min(1, bucket.remainingFraction));
+                const renewed = hasRenewedSince(bucket.resetAtMs, nowMs);
                 const percent = clamped * 100;
-                const percentLabel = shouldShowAntigravityQuotaAvailable(bucket, group.buckets)
-                  ? t('antigravity_quota.quota_available')
-                  : t('antigravity_quota.remaining_percent', {
-                      percent: Math.round(percent),
-                    });
+                const percentLabel = renewed
+                  ? '--'
+                  : shouldShowAntigravityQuotaAvailable(bucket, group.buckets)
+                    ? t('antigravity_quota.quota_available')
+                    : t('antigravity_quota.remaining_percent', {
+                        percent: Math.round(percent),
+                      });
                 const resetLabel = formatAntigravityResetLabel(bucket.resetTime, t, nowMs);
                 const bucketLabel = translateAntigravityQuotaLabel(
                   bucket.label,
@@ -215,7 +219,11 @@ export function AntigravityQuotaBody({ quota, classes }: QuotaBodyProps<Antigrav
                         </span>
                       </div>
                     </div>
-                    <QuotaMeter percent={percent} classes={classes} index={index} />
+                    <QuotaMeter
+                      percent={renewed ? null : percent}
+                      classes={classes}
+                      index={index}
+                    />
                   </div>
                 );
               })}

@@ -51,7 +51,7 @@ describe('quota attention filter', () => {
   });
 
   test('Refresh all re-reads the cards on screen; automatic reads keep the unfiltered page', () => {
-    expect(source).toContain('void loadQuota(pageItems);');
+    expect(source).toContain('selectRefreshTargets(pageItems, getQuota, Date.now())');
     expect(source.match(/loaderItems,\n/g)?.length).toBe(2);
   });
 });

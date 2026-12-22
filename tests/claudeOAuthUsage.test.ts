@@ -17,11 +17,7 @@ import {
   commitIfQuotaCacheCurrent,
   useQuotaStore,
 } from '@/stores/useQuotaStore';
-import {
-  CLAUDE_PROFILE_URL,
-  formatQuotaResetTime,
-  getStatusFromError,
-} from '@/utils/quota';
+import { CLAUDE_PROFILE_URL, formatQuotaResetTime, getStatusFromError } from '@/utils/quota';
 import { getQuotaCacheKey } from '@/utils/quota/identity';
 import type { ClaudeQuotaState } from '@/types';
 import fixture from './fixtures/claude-oauth-usage.json';
@@ -407,14 +403,17 @@ describe('Claude usage snapshot rendering and retention', () => {
       'utf8'
     );
     // Idle quota is refreshed via the clickable idle prompt; avoid a duplicate button.
-    expect(source).toContain("const showRefreshQuotaAction = quotaStatus !== 'idle';");
+    expect(source).toContain(
+      "const showRefreshQuotaAction = quotaStatus !== 'idle' && !signInRequired;"
+    );
     expect(source).toContain('{showRefreshQuotaAction && (');
     expect(source).toContain('<div className={styles.quotaCardActions}>');
-    expect(source).toContain('onClick={() => void refreshQuotaForFile()}');
-    expect(source).toContain("disabled={!canRefreshQuota || quotaStatus === 'loading'}");
+    expect(source).toContain('onClick={() => void refreshQuota(file, adapter)}');
+    expect(source).toContain(
+      "!canRefreshQuota || quotaStatus === 'loading' || isRetryBlocked(quota, now)"
+    );
     expect(source).toContain("loading={quotaStatus === 'loading'}");
     expect(source).toContain("{t('auth_files.quota_refresh_single')}");
-    expect(source).toContain("if (quota?.status === 'loading' || resettingQuota) return;");
     expect(source).toContain(
       'const canRefreshQuota = !disableControls && !file.disabled && !resettingQuota;'
     );
@@ -607,11 +606,10 @@ describe('Claude usage snapshot rendering and retention', () => {
     expect(markup.match(/Not enabled/g)).toHaveLength(1);
   });
 
-  test('shows the last observation time when a retained snapshot is stale', () => {
+  test('a retained reading renders without a second failure message', () => {
     const markup = render({ ...quota, status: 'error', stale: true });
-    expect(markup).toContain('role="status"');
-    expect(markup).toContain('Showing last successful check:');
-    expect(markup).toContain(new Date(observedAt).toLocaleString('en'));
+    // QuotaReadNotice above the reading is the one message; see quotaReadFailure.test.ts.
+    expect(markup).not.toContain('role=');
     expect(markup).toContain('$94.96 remaining');
   });
 

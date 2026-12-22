@@ -6,16 +6,19 @@ import type {
   CopilotQuotaBucketId,
   CopilotQuotaData,
   CopilotQuotaState,
+  QuotaReadFailure,
 } from '@/types';
 import { normalizeAuthIndex } from '@/utils/authIndex';
 import { isRecord } from '@/utils/helpers';
 import {
+  createStatusError,
+  getQuotaFailure,
   isDisabledAuthFile,
   isPluginQuotaFile,
   normalizeNumberValue,
   resolveAuthProvider,
 } from '@/utils/quota';
-import type { QuotaProviderData } from '../types';
+import type { QuotaProviderData, QuotaReadOutcome } from '../types';
 
 function parseAmount(value: unknown): number | null {
   const amount = normalizeNumberValue(value);
@@ -89,7 +92,7 @@ export function copilotUnavailableReason(
   return null;
 }
 
-type CopilotQuotaObservation = { observedAt: string; data: CopilotQuotaData };
+type CopilotQuotaObservation = QuotaReadOutcome & { observedAt: string; data: CopilotQuotaData };
 
 export const COPILOT_CONFIG: QuotaProviderData<CopilotQuotaState, CopilotQuotaObservation> = {
   type: 'copilot',
@@ -98,9 +101,9 @@ export const COPILOT_CONFIG: QuotaProviderData<CopilotQuotaState, CopilotQuotaOb
     resolveAuthProvider(file) === 'copilot' &&
     !isDisabledAuthFile(file) &&
     !isPluginQuotaFile(file),
-  fetchQuota: async (file, t) => {
-    const fail = (key: string, params?: Record<string, unknown>) =>
-      new Error(t(`copilot_quota.${key}`, params));
+  fetchQuota: async (file, t, options) => {
+    const fail = (key: string, params?: Record<string, unknown>, failure?: QuotaReadFailure) =>
+      createStatusError(t(`copilot_quota.${key}`, params), undefined, failure);
     const authIndex = normalizeAuthIndex(file.authIndex ?? file.auth_index);
     if (
       isPluginQuotaFile(file) ||
@@ -112,18 +115,25 @@ export const COPILOT_CONFIG: QuotaProviderData<CopilotQuotaState, CopilotQuotaOb
     }
     let observation: Awaited<ReturnType<typeof readSubscriptionQuota>>;
     try {
-      observation = await readSubscriptionQuota('copilot', authIndex, file.name);
+      observation = await readSubscriptionQuota('copilot', authIndex, file.name, options);
     } catch (error: unknown) {
       const status = error instanceof SubscriptionQuotaError ? error.status : undefined;
       if (error instanceof SubscriptionQuotaError && error.kind === 'stale')
         throw fail('unavailable');
-      if (status === 401 || status === 403) throw fail('token_rejected', { status });
-      if (status !== undefined) throw fail('http_error', { status });
-      throw fail('request_failed');
+      const failure = getQuotaFailure(error);
+      // GitHub answers a revoked seat token with either status.
+      if (status === 401 || status === 403)
+        throw fail(
+          'token_rejected',
+          { status },
+          failure && { ...failure, kind: 'sign_in_required' }
+        );
+      if (status !== undefined) throw fail('http_error', { status }, failure);
+      throw fail('request_failed', undefined, failure);
     }
     const data = parseCopilotQuota(observation.quota);
     if (!data) throw fail('no_data');
-    return { observedAt: observation.observedAt, data };
+    return { observedAt: observation.observedAt, failure: observation.failure, data };
   },
   storeSelector: (state) => state.copilotQuota,
   storeSetter: 'setCopilotQuota',

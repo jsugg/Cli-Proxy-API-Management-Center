@@ -359,6 +359,7 @@ export function QuotaTierPreview() {
               entranceDelayMs={index * CARD_STAGGER_MS}
               onRefresh={simulateRefresh}
               onReset={() => undefined}
+              onResetClaimed={() => undefined}
             />
           ))}
         </div>

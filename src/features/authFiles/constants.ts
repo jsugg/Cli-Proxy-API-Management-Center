@@ -30,15 +30,7 @@ export type AuthFileModelItem = {
 export type AuthFileIconAsset = string | { light: string; dark: string };
 
 export type QuotaProviderType =
-  | 'antigravity'
-  | 'claude'
-  | 'copilot'
-  | 'codex'
-  | 'devin'
-  | 'kimi'
-  | 'meta'
-  | 'plugin'
-  | 'xai';
+  'antigravity' | 'claude' | 'copilot' | 'codex' | 'devin' | 'kimi' | 'meta' | 'plugin' | 'xai';
 export type AuthFileQuotaFilter = string | null;
 export type OAuthConfigLoadError = 'loading' | 'unsupported' | 'load' | null;
 
@@ -150,10 +142,12 @@ export const HEALTHY_AUTH_FILE_STATUS_MESSAGES = new Set([
 /** 是否存在非健康的 status_message（卡片告警态 / 谱条琥珀色共用判定）。 */
 export const hasAuthFileStatusWarning = (file: AuthFileItem): boolean => {
   const message = getAuthFileStatusMessage(file);
+  const { state, partial } = classifyAuthFileAvailability(file);
   return (
     Boolean(message) &&
     !HEALTHY_AUTH_FILE_STATUS_MESSAGES.has(message.toLowerCase()) &&
-    classifyAuthFileAvailability(file).state !== 'limited'
+    state !== 'limited' &&
+    !partial
   );
 };
 

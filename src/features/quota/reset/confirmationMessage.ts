@@ -11,7 +11,7 @@ export function resetConfirmationMessage(
   name: string,
   creditId?: string
 ): ReactNode {
-  if (quota?.status === 'success' && 'rateLimitResetCredits' in quota) {
+  if (quota?.observedAt && 'rateLimitResetCredits' in quota) {
     return createElement(CodexResetConfirmation, {
       quota: quota as CodexQuotaState,
       name,

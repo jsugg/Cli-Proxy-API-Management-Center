@@ -135,15 +135,16 @@ export function buildQuotaPools(
         accountGroups.add(group);
         const used = window.usedPercent;
         const reset = window.resetAtMs;
+        const resetKnown = typeof reset === 'number' && Number.isFinite(reset);
         if (
           !fresh ||
           typeof used !== 'number' ||
           !Number.isFinite(used) ||
           used < 0 ||
           used > 100 ||
-          typeof reset !== 'number' ||
-          !Number.isFinite(reset) ||
-          reset <= now ||
+          // An untouched window has not started its timer, so it has no reset time yet.
+          (used > 0 && !resetKnown) ||
+          (resetKnown && reset <= now) ||
           typeof window.periodHours !== 'number' ||
           !Number.isFinite(window.periodHours) ||
           window.periodHours <= 0
@@ -152,7 +153,7 @@ export function buildQuotaPools(
         group.remainingPercent =
           ((group.remainingPercent ?? 0) * group.known + 100 - used) / (group.known + 1);
         group.known += 1;
-        group.nextResetAtMs = Math.min(group.nextResetAtMs ?? reset, reset);
+        if (resetKnown) group.nextResetAtMs = Math.min(group.nextResetAtMs ?? reset, reset);
       }
     }
     return [{ provider, total: accounts.length, windows: [...groups.values()] }];

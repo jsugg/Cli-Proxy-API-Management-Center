@@ -211,7 +211,7 @@ test('failures use safe messages with distinct provider status and empty data', 
   const sensitive = 'test-token';
   const expectFailure = async (key: string, params?: Record<string, unknown>) => {
     const error = await COPILOT_CONFIG.fetchQuota(file, i18n.t).catch((err: Error) => err);
-    expect(error).toEqual(new Error(i18n.t(`copilot_quota.${key}`, params)));
+    expect((error as Error).message).toBe(i18n.t(`copilot_quota.${key}`, params));
     expect((error as Error).message).not.toContain(sensitive);
   };
   for (const status of [401, 403]) {

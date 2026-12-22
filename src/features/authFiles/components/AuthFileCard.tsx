@@ -36,6 +36,12 @@ import { resolveAuthFileQuotaType } from '@/features/authFiles/logic';
 import type { AuthFileStatusBarData } from '@/features/authFiles/hooks/useAuthFilesStatusBarCache';
 import { AuthFileQuotaSection } from '@/features/authFiles/components/AuthFileQuotaSection';
 import { classifyAuthFileAvailability } from '@/features/authFiles/availability';
+import { useNow } from '@/hooks/useNow';
+import { QuotaReadNotice } from '@/features/quota/components/QuotaReadNotice';
+import { useAccountReadings } from '@/features/quota/hooks/useAccountReadings';
+import { QUOTA_ADAPTERS } from '@/features/quota/providers';
+import type { QuotaStore } from '@/features/quota/providers/types';
+import { quotaView } from '@/features/quota/readState';
 import { AuthFileLimitNotice } from './AuthFileLimitNotice';
 import { AuthFileCooldownSection } from './AuthFileCooldownSection';
 import { getSiwcBindingStatus, supportsSiwcBinding } from '@/features/oauth/siwcBinding';
@@ -64,6 +70,8 @@ export type AuthFileCardProps = {
   onDelete: (name: string) => void;
   onToggleStatus: (file: AuthFileItem, enabled: boolean) => void;
   onToggleSelect: (name: string) => void;
+  /** Absent when the panel cannot start a sign-in for this provider. */
+  onSignIn?: () => void;
 };
 
 export function AuthFileCard(props: AuthFileCardProps) {
@@ -89,6 +97,7 @@ export function AuthFileCard(props: AuthFileCardProps) {
     onDelete,
     onToggleStatus,
     onToggleSelect,
+    onSignIn,
   } = props;
 
   const isRuntimeOnly = isRuntimeOnlyAuthFile(file);
@@ -113,7 +122,17 @@ export function AuthFileCard(props: AuthFileCardProps) {
 
   const rawStatusMessage = getAuthFileStatusMessage(file);
   const hasStatusWarning = hasAuthFileStatusWarning(file);
-  const availability = classifyAuthFileAvailability(file);
+  const now = useNow();
+  const availability = classifyAuthFileAvailability(file, undefined, useAccountReadings()(file));
+  const quota = useQuotaStore((state) =>
+    quotaType
+      ? QUOTA_ADAPTERS[quotaType].storeSelector(state as unknown as QuotaStore)[
+          getQuotaCacheKey(file)
+        ]
+      : undefined
+  );
+  const { failure, signInSince } = quotaView(file, quota);
+  const signInFailure = failure?.kind === 'sign_in_required' ? failure : undefined;
 
   const priorityValue = Number.isSafeInteger(file.priority) ? file.priority : undefined;
   const weightValue = Number.isSafeInteger(file.weight) ? file.weight : undefined;
@@ -192,11 +211,25 @@ export function AuthFileCard(props: AuthFileCardProps) {
         </p>
       )}
 
-      {availability.state === 'limited' && (
-        <AuthFileLimitNotice availableAt={availability.availableAt} />
+      {!signInFailure && (availability.state === 'limited' || availability.partial) && (
+        <AuthFileLimitNotice
+          availableAt={availability.availableAt}
+          partial={availability.partial}
+        />
       )}
 
-      {rawStatusMessage && hasStatusWarning && (
+      {signInFailure && (
+        <QuotaReadNotice
+          failure={signInFailure}
+          now={now}
+          since={signInSince}
+          observedAt={showQuotaLayout ? quota?.observedAt : null}
+          onSignIn={onSignIn}
+          signInDisabled={disableControls}
+        />
+      )}
+
+      {!signInFailure && rawStatusMessage && hasStatusWarning && (
         <div className={styles.warning} title={rawStatusMessage}>
           <IconInfo className={styles.warningIcon} size={14} />
           <span>{rawStatusMessage}</span>

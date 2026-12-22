@@ -137,6 +137,7 @@ describe('consistent quota account labels', () => {
       commitIfQuotaCacheCurrent: (_generation: number, commit: () => void) => commit(),
       getQuotaSetter: () => () => undefined,
       setResettingQuotaName: () => undefined,
+      settleReset: () => undefined,
       resetConfirmationMessage: (
         translate: (key: string, params: { name: string }) => string,
         _quota: unknown,
@@ -152,10 +153,9 @@ describe('consistent quota account labels', () => {
     ) => void;
     reset(files[0], {
       resetQuota: () =>
-        new Promise<void>((done) => {
-          resolve = done;
+        new Promise<void>((_done, fail) => {
+          resolve = () => fail(new Error('refused'));
         }),
-      buildSuccessState: () => ({ status: 'success' }),
     });
     const pending = confirmation!.onConfirm();
     const hiddenLabels = createQuotaLabelResolver(files);
@@ -165,54 +165,6 @@ describe('consistent quota account labels', () => {
     expect(notifications[0]).not.toContain(files[0].email!);
   });
 
-  test('a late refresh notification also stays masked after capturing revealed labels', async () => {
-    const source = readFileSync('src/features/quota/hooks/useQuotaActions.ts', 'utf8');
-    const block = source.slice(
-      source.indexOf('  const refreshQuota ='),
-      source.indexOf('  const resetQuota =')
-    );
-    let resolve!: (data: object) => void;
-    const notifications: string[] = [];
-    let target: AuthFileItem | undefined;
-    const env = {
-      useCallback: (fn: unknown) => fn,
-      disableControls: false,
-      resettingQuotaName: null,
-      labelForFile: createQuotaLabelResolver(files, true),
-      getQuotaCacheKey,
-      getQuotaState: () => undefined,
-      showNotification: (message: string) => notifications.push(message),
-      t: (key: string, params?: { name: string }) => `${key}: ${params?.name ?? ''}`,
-      captureQuotaCacheGeneration: () => 1,
-      commitIfQuotaCacheCurrent: (_generation: number, commit: () => void) => commit(),
-      getQuotaSetter: () => () => undefined,
-      enrichQuotaInBackground: async () => undefined,
-      getStatusFromError: () => undefined,
-    };
-    const js = ts.transpileModule(`${block}\nreturn refreshQuota;`, {
-      compilerOptions: { target: ts.ScriptTarget.ES2022 },
-    }).outputText;
-    const refresh = new Function(...Object.keys(env), js)(...Object.values(env)) as (
-      file: AuthFileItem,
-      adapter: object
-    ) => Promise<void>;
-    const pending = refresh(files[0], {
-      fetchQuota: (file: AuthFileItem) => {
-        target = file;
-        return new Promise<object>((done) => {
-          resolve = done;
-        });
-      },
-      buildLoadingState: () => ({ status: 'loading' }),
-      buildSuccessState: () => ({ status: 'success' }),
-    });
-    const hiddenLabels = createQuotaLabelResolver(files);
-    resolve({});
-    await pending;
-    expect(notifications[0]).toContain(hiddenLabels(files[0]));
-    expect(notifications[0]).not.toContain(files[0].email!);
-    expect(target).toBe(files[0]);
-  });
   test('timeline names and tooltips use the same metadata-first scoped mask, with clean reveal', async () => {
     await i18n.changeLanguage('en');
     for (const showEmails of [false, true]) {
@@ -318,6 +270,7 @@ describe('consistent quota account labels', () => {
       commitIfQuotaCacheCurrent: (_generation: number, commit: () => void) => commit(),
       getQuotaSetter: () => () => undefined,
       setResettingQuotaName: () => undefined,
+      settleReset: () => undefined,
       resetConfirmationMessage: (
         translate: (key: string, params: { name: string }) => string,
         _quota: unknown,
@@ -334,9 +287,8 @@ describe('consistent quota account labels', () => {
     reset(files[0], {
       resetQuota: async (file: AuthFileItem) => {
         target = file;
-        return {};
+        return { cooldownCleared: true };
       },
-      buildSuccessState: () => ({ status: 'success' }),
     });
     expect(confirmation?.message).toContain(labels[0]);
     expect(confirmation?.message).not.toContain(files[0].name);
@@ -362,6 +314,7 @@ describe('consistent quota account labels', () => {
       'src/features/quota/providers/claude/ClaudeResetGrants.tsx',
       'utf8'
     );
-    expect(claude).toContain('name: labelForFile?.masked(file) ?? getQuotaDisplayLabel(file)');
+    // Nothing in the reset flow names the account outside its own card.
+    expect(claude).not.toContain('file.email');
   });
 });

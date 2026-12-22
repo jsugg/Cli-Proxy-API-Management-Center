@@ -9,6 +9,8 @@ import {
   getThemeSurfaceIconBackground,
   isThemeSurfaceIconProvider,
 } from '@/features/authFiles/constants';
+import { resolveSignIn } from '@/features/authFiles/availability';
+import { quotaView } from '../readState';
 import type { QuotaFileEntry } from '../logic';
 import type { QuotaCardState } from '../providers';
 import {
@@ -82,12 +84,13 @@ export function QuotaPoolSummary({
   );
   // Why coverage is thin: failed reads and readings too old to pool, per provider.
   const gaps = useMemo(() => {
-    const result = new Map<string, { failed: number; stale: number }>();
+    const result = new Map<string, { failed: number; stale: number; signIn: number }>();
     for (const entry of entries) {
       if (entry.file.disabled) continue;
       const state = quotaFor(entry) as (QuotaCardState & { observedAt?: string }) | undefined;
-      const tally = result.get(entry.type) ?? { failed: 0, stale: 0 };
-      if (state?.status === 'error') tally.failed += 1;
+      const tally = result.get(entry.type) ?? { failed: 0, stale: 0, signIn: 0 };
+      if (quotaView(entry.file, state).failure?.kind === 'sign_in_required') tally.signIn += 1;
+      else if (state?.status === 'error' && !state.resetPending) tally.failed += 1;
       else if (state?.status === 'success') {
         const observedAt = Date.parse(state.observedAt ?? '');
         if (Number.isFinite(observedAt) && now - observedAt > QUOTA_POOL_MAX_AGE_MS)
@@ -101,7 +104,9 @@ export function QuotaPoolSummary({
   // running elsewhere and none of its own has started (the automatic reader works in batches).
   const checking = useMemo(() => {
     const providers = new Set<QuotaPool['provider']>();
-    const active = entries.filter((entry) => !entry.file.disabled);
+    const active = entries.filter(
+      (entry) => !entry.file.disabled && !resolveSignIn(entry.file).required
+    );
     const anyLoading = active.some((entry) => quotaFor(entry)?.status === 'loading');
     if (!anyLoading) return providers;
     const byProvider = new Map<string, { loading: boolean; untouched: boolean }>();
@@ -186,6 +191,16 @@ export function QuotaPoolSummary({
                     <span className={styles.countTotal}>
                       {t('quota_pool.accounts', { count: pool.total })}
                     </span>
+                    {!!gaps.get(pool.provider)?.signIn && (
+                      <>
+                        {' · '}
+                        <span className={styles.countFail}>
+                          {t('quota_management.meta_sign_in', {
+                            count: gaps.get(pool.provider)?.signIn,
+                          })}
+                        </span>
+                      </>
+                    )}
                     {!!pool.unavailable && (
                       <>
                         {' · '}

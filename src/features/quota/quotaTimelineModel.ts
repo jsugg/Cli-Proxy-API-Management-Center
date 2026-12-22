@@ -386,7 +386,7 @@ export interface TimelineLaneInput {
   name: string;
   displayName: string;
   provider: QuotaProviderType;
-  quota: { status?: string } | undefined;
+  quota: { status?: string; observedAt?: string | null } | undefined;
   /**
    * Longest window period worth drawing, in hours — normally the visible span.
    * A window longer than the whole view can't show a boundary, and a much
@@ -397,12 +397,18 @@ export interface TimelineLaneInput {
 
 const clampPercent = (value: number) => Math.min(100, Math.max(0, value));
 
+/** Includes a reading kept after a failed refresh: its reset times still hold. */
+const hasReading = (
+  quota: TimelineLaneInput['quota']
+): quota is NonNullable<TimelineLaneInput['quota']> =>
+  quota?.status === 'success' || Boolean(quota?.observedAt);
+
 /** Independent Antigravity pools must not compete for a single account lane. */
 export function buildTimelineLanes(
   input: TimelineLaneInput,
   groupLabelFor: (label: string) => string = (label) => label
 ): TimelineLane[] {
-  if (input.provider !== 'antigravity' || input.quota?.status !== 'success') {
+  if (input.provider !== 'antigravity' || !hasReading(input.quota)) {
     return [buildTimelineLane(input)];
   }
 
@@ -449,7 +455,7 @@ export function buildTimelineLane(input: TimelineLaneInput): TimelineLane {
     resetCredits: [],
   };
 
-  if (!quota || quota.status !== 'success') return empty;
+  if (!hasReading(quota)) return empty;
 
   if (provider === 'claude' || provider === 'codex') {
     const windows = ((quota as { windows?: WindowLike[] }).windows ?? []).filter(

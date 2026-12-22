@@ -1,0 +1,45 @@
+.notice {
+  --notice-color: var(--quota-medium-color);
+
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 9px 11px;
+  border: 1px solid color-mix(in srgb, var(--notice-color) 34%, transparent);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--notice-color) 9%, transparent);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+
+  &[data-tone='error'] {
+    --notice-color: var(--viz-failure);
+  }
+
+  &[data-tone='success'] {
+    --notice-color: var(--viz-success);
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.age {
+  color: var(--text-secondary);
+}
+
+/* The solid button of these pages, not the muted default that reads as disabled. */
+.notice .signIn {
+  background: var(--text-primary);
+  color: var(--bg-secondary);
+}
+
+@media (pointer: coarse) {
+  .notice .signIn {
+    min-height: 44px;
+    padding-inline: 20px;
+  }
+}

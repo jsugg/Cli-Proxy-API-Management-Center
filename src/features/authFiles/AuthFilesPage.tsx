@@ -62,7 +62,9 @@ import {
 import { QUOTA_ADAPTERS } from '@/features/quota/providers';
 import { classifyQuotaFiles } from '@/features/quota/logic';
 import { useQuotaBatchLoader } from '@/features/quota/hooks/useQuotaBatchLoader';
+import { useAccountReadings } from '@/features/quota/hooks/useAccountReadings';
 import { useQuotaAutoRevalidate } from '@/features/quota/hooks/useQuotaAutoRevalidate';
+import { useAccountSignIn } from '@/features/oauth/hooks/useAccountSignIn';
 import type { QuotaStore } from '@/features/quota/providers/types';
 import { useAuthStore, useNotificationStore, useQuotaStore, useThemeStore } from '@/stores';
 import { classifyAuthFileAvailability, summarizeAvailability } from './availability';
@@ -172,6 +174,16 @@ export function AuthFilesPage() {
     batchSetStatus,
     batchDelete,
   } = useAuthFilesData({ onFilesMutated: invalidateDerivedCaches });
+
+  const { signInHandler, signInDialog } = useAccountSignIn(
+    useCallback(
+      (file) => {
+        invalidateDerivedCaches([file.name]);
+        void loadFiles({ background: true });
+      },
+      [invalidateDerivedCaches, loadFiles]
+    )
+  );
 
   const statusBarCache = useAuthFilesStatusBarCache(files);
 
@@ -389,6 +401,7 @@ export function AuthFilesPage() {
 
   useInterval(
     () => {
+      if (document.visibilityState !== 'visible') return;
       void loadFiles({ background: true }).catch(() => {});
     },
     isCurrentLayer ? 240_000 : null
@@ -405,16 +418,21 @@ export function AuthFilesPage() {
     return Array.from(types);
   }, [files]);
 
+  const readingOf = useAccountReadings();
   const filesMatchingStatusFilters = useMemo(
     () =>
       files.filter((file) => {
         if (enabledOnly && file.disabled === true) return false;
         if (disabledOnly && file.disabled !== true) return false;
         if (problemOnly && !isProblemAuthFile(file)) return false;
-        if (limitedOnly && classifyAuthFileAvailability(file).state !== 'limited') return false;
+        if (
+          limitedOnly &&
+          classifyAuthFileAvailability(file, undefined, readingOf(file)).state !== 'limited'
+        )
+          return false;
         return true;
       }),
-    [disabledOnly, enabledOnly, files, limitedOnly, problemOnly]
+    [disabledOnly, enabledOnly, files, limitedOnly, problemOnly, readingOf]
   );
 
   const statusFilterOptions = useMemo(
@@ -503,7 +521,10 @@ export function AuthFilesPage() {
 
   /* ---------- 头部遥测计数 ---------- */
 
-  const availability = useMemo(() => summarizeAvailability(files), [files]);
+  const availability = useMemo(
+    () => summarizeAvailability(files, undefined, readingOf),
+    [files, readingOf]
+  );
 
   /* ---------- 首屏卡片一次性级联入场 ----------
    * 首批数据渲染后立即翻转 cardsAnimated；已挂载的卡片在挂载时捕获过
@@ -609,6 +630,7 @@ export function AuthFilesPage() {
       quotaFilterType={activeQuotaFilter}
       statusBarCache={statusBarCache}
       entranceDelayMs={cardEntranceDelay(index)}
+      onSignIn={signInHandler(file)}
       onShowModels={showModels}
       onDownload={handleDownload}
       onManualRefresh={handleManualRefresh}
@@ -630,7 +652,8 @@ export function AuthFilesPage() {
         activeCount={availability.available}
         limitedCount={availability.limited}
         nextAvailableAt={availability.nextAvailableAt}
-        problemCount={availability.attention}
+        signInCount={availability.signIn}
+        problemCount={availability.attention - availability.signIn}
         loading={loading}
         refreshing={refreshing}
         uploading={uploading}
@@ -651,7 +674,7 @@ export function AuthFilesPage() {
         onChange={handleFileChange}
       />
 
-      <VaultPulse files={files} statusBarCache={statusBarCache} />
+      <VaultPulse files={files} statusBarCache={statusBarCache} readingOf={readingOf} />
 
       <section className={styles.workbench} aria-label={t('auth_files.title_section')}>
         <ProviderTabs
@@ -802,6 +825,8 @@ export function AuthFilesPage() {
           onRetryAlias={loadModelAlias}
         />
       </div>
+
+      {signInDialog}
 
       <AuthFileModelsModal
         open={modelsModalOpen}

@@ -4,14 +4,21 @@
  * view, and the filter closes only once none of them is still failing or being read.
  */
 
-type StatusLike = { status: string } | undefined;
+type StatusLike = { status: string; failure?: unknown; resetPending?: unknown } | undefined;
+
+/**
+ * True also when an earlier reading is still shown after the failure. Waiting for the numbers
+ * after a spent reset is not a failure.
+ */
+export const lastReadFailed = (state: StatusLike): boolean =>
+  !state?.resetPending && (state?.status === 'error' || Boolean(state?.failure));
 
 export function attentionSnapshot(
   keys: Iterable<string>,
   stateFor: (key: string) => StatusLike
 ): Set<string> {
   const failed = new Set<string>();
-  for (const key of keys) if (stateFor(key)?.status === 'error') failed.add(key);
+  for (const key of keys) if (lastReadFailed(stateFor(key))) failed.add(key);
   return failed;
 }
 
@@ -20,8 +27,8 @@ export function attentionSettled(
   stateFor: (key: string) => StatusLike
 ): boolean {
   for (const key of keys) {
-    const status = stateFor(key)?.status;
-    if (status === 'error' || status === 'loading') return false;
+    const state = stateFor(key);
+    if (lastReadFailed(state) || state?.status === 'loading') return false;
   }
   return true;
 }

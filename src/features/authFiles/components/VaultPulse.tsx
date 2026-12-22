@@ -1,6 +1,7 @@
 import { useMemo, type CSSProperties } from 'react';
 import type { AuthFileItem } from '@/types';
 import { hasAuthFileStatusWarning } from '@/features/authFiles/constants';
+import type { AccountLimit } from '@/features/quota/accountLimit';
 import { classifyAuthFileAvailability } from '@/features/authFiles/availability';
 import type { AuthFileStatusBarData } from '@/features/authFiles/hooks/useAuthFilesStatusBarCache';
 import styles from './VaultPulse.module.scss';
@@ -21,6 +22,7 @@ type PulseBar = {
 export type VaultPulseProps = {
   files: AuthFileItem[];
   statusBarCache: Map<string, AuthFileStatusBarData>;
+  readingOf?: (file: AuthFileItem) => AccountLimit | null;
 };
 
 const STATE_CLASS: Record<PulseState, string> = {
@@ -40,15 +42,16 @@ const STATE_CLASS: Record<PulseState, string> = {
  * 翡翠=近期有活流量，灰=启用但无数据，琥珀=告警，红=不可用；停用整体淡化。
  * 纯装饰-信息层（aria-hidden），文字等价信息由头部 meta 行承载。
  */
-export function VaultPulse({ files, statusBarCache }: VaultPulseProps) {
+export function VaultPulse({ files, statusBarCache, readingOf }: VaultPulseProps) {
   const bars = useMemo<PulseBar[]>(
     () =>
       files.slice(0, MAX_BARS).map((file) => {
         const disabled = file.disabled === true;
         let state: PulseState;
-        if (classifyAuthFileAvailability(file).state === 'limited') {
+        const availability = classifyAuthFileAvailability(file, undefined, readingOf?.(file));
+        if (availability.state === 'limited') {
           state = 'limited';
-        } else if (file.unavailable === true) {
+        } else if (file.unavailable === true && !availability.partial) {
           state = 'problem';
         } else if (hasAuthFileStatusWarning(file)) {
           state = 'warning';
@@ -62,7 +65,7 @@ export function VaultPulse({ files, statusBarCache }: VaultPulseProps) {
         }
         return { key: file.name, state, disabled };
       }),
-    [files, statusBarCache]
+    [files, readingOf, statusBarCache]
   );
 
   const overflow = files.length - bars.length;

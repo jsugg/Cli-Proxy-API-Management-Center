@@ -3,6 +3,7 @@ import {
   QUOTA_AUTO_BATCH_LIMIT,
   QUOTA_REVALIDATE_AFTER_MS,
   needsRevalidation,
+  selectRefreshTargets,
   selectAutoRevalidateTargets,
 } from '../src/features/quota/autoRevalidate';
 import type { QuotaFileEntry } from '../src/features/quota/logic';
@@ -75,6 +76,19 @@ describe('quota auto revalidation', () => {
     const journal = new Map<string, number>();
     select([entry('a')], {}, { journal, session: 1 });
     expect(select([entry('a')], {}, { journal, session: 2 })).toEqual(['a']);
+  });
+
+  test('refresh all skips accounts whose read cannot succeed yet', () => {
+    const waiting = { status: 'error', failure: { kind: 'rate_limited', retryAt: now + 1 } };
+    const expired = entry('expired');
+    expired.file.requires_sign_in = true;
+    expect(
+      selectRefreshTargets(
+        [entry('ok'), entry('waiting'), expired],
+        (item) => (item.file.name === 'waiting' ? (waiting as QuotaCardState) : undefined),
+        now
+      ).map((item) => item.file.name)
+    ).toEqual(['ok']);
   });
 
   test('each pass is bounded regardless of page size', () => {

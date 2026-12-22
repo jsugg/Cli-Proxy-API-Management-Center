@@ -9,9 +9,8 @@ import {
   type AnthropicResetGrant,
   type AnthropicResetGrantStatus,
 } from '@/services/api/claudeResetGrants';
-import type { AuthFileItem } from '@/types';
+import type { AuthFileItem, ClaudeQuotaState } from '@/types';
 import { normalizeAuthIndex } from '@/utils/quota';
-import { getQuotaDisplayLabel, type QuotaLabelResolver } from '@/utils/quota/identity';
 import {
   resetGrantOperations,
   RETRY_WINDOW_MS,
@@ -19,16 +18,20 @@ import {
   resetGrantFailureMessageKey,
 } from './resetGrantOperations';
 import { canChooseResetGrant, resetGrantUnavailableReason } from './resetGrantChoice';
-import { readResetGrantsForCard, scheduleResetGrantRead } from './resetGrantReads';
+import {
+  readResetGrantsForCard,
+  scheduleResetGrantRead,
+  shouldReadResetGrants,
+} from './resetGrantReads';
 
 /** Card-owned reads; the session-scoped journal owns spending and ambiguous retries. */
 export function useClaudeResetGrants(
   file: AuthFileItem,
   enabled: boolean,
   disabled: boolean,
-  refreshToken: unknown,
+  quota: ClaudeQuotaState | undefined,
   onRefresh: () => void,
-  labelForFile?: QuotaLabelResolver
+  onClaimed: (cooldownCleared: boolean) => void
 ) {
   const { t } = useTranslation();
   const connectionStatus = useAuthStore((state) => state.connectionStatus);
@@ -39,7 +42,11 @@ export function useClaudeResetGrants(
   const now = useNow();
   const authIndex = normalizeAuthIndex(file.auth_index ?? file.authIndex);
   const key = JSON.stringify([file.name, authIndex]);
-  const [status, setStatus] = useState<AnthropicResetGrantStatus | null>(null);
+  // Only an older hub needs this separate read; it survives a failed quota refresh.
+  const [read, setRead] = useState<{ key: string; status: AnthropicResetGrantStatus } | null>(null);
+  const supplied = quota?.resetGrants;
+  const status = supplied !== undefined ? supplied : read?.key === key ? read.status : null;
+  const hasGrants = Boolean(status);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [reload, setReload] = useState(0);
@@ -48,8 +55,8 @@ export function useClaudeResetGrants(
   const generation = useRef(0);
   useEffect(() => {
     const version = ++generation.current;
-    setStatus(null);
     if (!enabled || disabled || !sessionActive || !authIndex) return;
+    if (!shouldReadResetGrants(quota, hasGrants, Date.now())) return;
     let cancelled = false;
     const current = () =>
       !cancelled && version === generation.current && session === apiClient.getConnectionRevision();
@@ -57,7 +64,7 @@ export function useClaudeResetGrants(
       void readResetGrantsForCard(authIndex).then(
         (result) => {
           if (current()) {
-            setStatus(result);
+            setRead({ key, status: result });
             setMessage('');
           }
         },
@@ -77,7 +84,13 @@ export function useClaudeResetGrants(
       cancelRead();
       generation.current += 1;
     };
-  }, [authIndex, key, enabled, disabled, sessionActive, session, refreshToken, reload]);
+    // `hasGrants` only gates the start: finishing this read must not start another.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authIndex, key, enabled, disabled, sessionActive, session, quota, reload]);
+  const keyRef = useRef(key);
+  useEffect(() => {
+    keyRef.current = key;
+  }, [key]);
 
   const operation = resetGrantOperations.inspect(key);
   const pending = operation && !operation.code ? operation : undefined;
@@ -91,12 +104,12 @@ export function useClaudeResetGrants(
   const selected = open ? (dialog?.selected ?? null) : null;
   const confirm = async () => {
     if (!open || !selected || !canRedeemGrant(selected) || lock.current || !authIndex) return;
-    const version = generation.current;
-    const current = () =>
-      session === apiClient.getConnectionRevision() && version === generation.current;
+    // A background refresh may finish during the claim; only another account or hub voids it.
+    const current = () => session === apiClient.getConnectionRevision() && keyRef.current === key;
     if (!current() || useAuthStore.getState().connectionStatus !== 'connected') return;
     lock.current = true;
     setBusy(true);
+    let claimed = false;
     try {
       const answer = await resetGrantOperations.run(key, authIndex, selected);
       if (!current()) return;
@@ -106,19 +119,14 @@ export function useClaudeResetGrants(
           answer.code === 'already_used' ||
           answer.code === 'cooldown_clear_failed')
       ) {
+        // The card itself says the reset is done; a toast would only repeat it.
+        claimed = true;
         setDialog(null);
+        setRead(null);
+        onClaimed(answer.code !== 'cooldown_clear_failed');
+        return;
       }
-      showNotification(
-        answer.code === 'cooldown_clear_failed'
-          ? t('auth_files.cooldown_reset_failed', {
-              name: labelForFile?.masked(file) ?? getQuotaDisplayLabel(file),
-              message: t('common.unknown_error'),
-            })
-          : t(`claude_reset.${answer.unresolved ? 'unknown' : answer.code}`),
-        !answer.unresolved && (answer.code === 'reset' || answer.code === 'already_used')
-          ? 'success'
-          : 'error'
-      );
+      showNotification(t(`claude_reset.${answer.unresolved ? 'unknown' : answer.code}`), 'error');
     } catch (error: unknown) {
       if (!current()) return;
       const unresolved = resetGrantOperations.inspect(key);
@@ -139,13 +147,13 @@ export function useClaudeResetGrants(
       // Release the local lock regardless, but never refresh a replacement account.
       setBusy(false);
       setReload((value) => value + 1);
-      if (current()) onRefresh();
+      if (!claimed && current()) onRefresh();
     }
   };
   return {
     count: status?.grants.reduce((sum, grant) => sum + grant.resetsLeft, 0) ?? null,
     grants,
-    loading: !status && !message && !pending,
+    loading: supplied === undefined && !status && !message && !pending && !quota?.failure,
     open,
     selected,
     openDialog: (grantId?: string) => {
@@ -172,6 +180,7 @@ export function useClaudeResetGrants(
         : resetGrantUnavailableReason(status, grant, now),
     busy,
     confirm,
-    message: pending ? (expired ? 'expired' : 'unknown') : message,
+    // The quota notice already explains a failed read; do not add a second box for it.
+    message: pending ? (expired ? 'expired' : 'unknown') : quota?.failure ? '' : message,
   };
 }

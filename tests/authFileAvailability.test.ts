@@ -168,6 +168,7 @@ describe('auth file availability', () => {
       available: 1,
       limited: 3,
       attention: 1,
+      signIn: 0,
       disabled: 1,
       nextAvailableAt: now + hour,
       limitedWithoutTime: 1,

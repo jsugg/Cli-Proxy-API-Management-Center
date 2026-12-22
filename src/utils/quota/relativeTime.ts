@@ -157,6 +157,10 @@ export function formatInstantShort(ms: number): string {
   });
 }
 
+/** The window renewed after the reading was taken, so its percentage no longer holds. */
+export const hasRenewedSince = (resetAtMs: number | null | undefined, nowMs: number): boolean =>
+  typeof resetAtMs === 'number' && resetAtMs <= nowMs;
+
 export interface ResetDisplay {
   absolute: string;
   /** Null when no usable instant was available — render the absolute half alone. */

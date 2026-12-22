@@ -18,13 +18,14 @@ import {
   buildAntigravityQuotaGroups,
   compareAntigravityQuotaBuckets,
   createStatusError,
+  getQuotaFailure,
   isAntigravityFile,
   isDisabledAuthFile,
 } from '@/utils/quota';
 import { normalizeAuthIndex } from '@/utils/authIndex';
-import type { QuotaProviderData } from '../types';
+import type { QuotaFetchOptions, QuotaProviderData, QuotaReadOutcome } from '../types';
 
-export type AntigravityQuotaData = {
+export type AntigravityQuotaData = QuotaReadOutcome & {
   groups: AntigravityQuotaGroup[];
   subscription: AntigravityQuotaSubscription | null;
   serverTimeOffsetMs: number | null;
@@ -33,14 +34,15 @@ export type AntigravityQuotaData = {
 
 const fetchAntigravityQuota = async (
   file: AuthFileItem,
-  t: TFunction
+  t: TFunction,
+  options: QuotaFetchOptions = {}
 ): Promise<AntigravityQuotaData> => {
   const authIndex = normalizeAuthIndex(file.authIndex ?? file.auth_index);
   if (!authIndex) throw new Error(t('antigravity_quota.missing_auth_index'));
 
   let observation: Awaited<ReturnType<typeof readSubscriptionQuota>>;
   try {
-    observation = await readSubscriptionQuota('antigravity', authIndex, file.name);
+    observation = await readSubscriptionQuota('antigravity', authIndex, file.name, options);
   } catch (error: unknown) {
     const verificationRequired =
       error instanceof SubscriptionQuotaError && error.kind === 'verification_required';
@@ -50,7 +52,8 @@ const fetchAntigravityQuota = async (
           ? 'antigravity_quota.verification_required'
           : 'antigravity_quota.request_failed'
       ),
-      error instanceof SubscriptionQuotaError ? error.status : undefined
+      error instanceof SubscriptionQuotaError ? error.status : undefined,
+      getQuotaFailure(error)
     );
   }
   const quota = observation.quota;
@@ -78,6 +81,7 @@ const fetchAntigravityQuota = async (
     groups: Array.from(groups.values()),
     subscription: parseAntigravitySubscriptionSummary(quota.subscription),
     observedAt: observation.observedAt,
+    failure: observation.failure,
     serverTimeOffsetMs: groups.size && Number.isFinite(serverTime) ? serverTime - Date.now() : null,
   };
 };

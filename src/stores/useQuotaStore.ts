@@ -15,6 +15,8 @@ import type {
   CopilotQuotaState,
   MetaQuotaState,
   PluginQuotaState,
+  QuotaReadFailure,
+  QuotaResetPending,
   XaiQuotaState,
 } from '@/types';
 
@@ -64,6 +66,61 @@ const resolveUpdater = <T>(updater: QuotaUpdater<T>, prev: T): T => {
   return updater;
 };
 
+interface RetainableQuota {
+  status: 'idle' | 'loading' | 'success' | 'error';
+  observedAt?: string | null;
+  stale?: boolean;
+  error?: string;
+  errorStatus?: number;
+  failure?: QuotaReadFailure;
+  resetPending?: QuotaResetPending;
+}
+
+/** Only a new provider reading taken after the superseded one shows the effect of a reset. */
+const showsReset = (quota: RetainableQuota, pending: QuotaResetPending): boolean =>
+  quota.status === 'success' &&
+  !quota.failure &&
+  (pending.after === null || Date.parse(quota.observedAt ?? '') > Date.parse(pending.after));
+
+/** Loading and failed states keep the last reading, with the time it was observed. */
+function retainReadings<T extends RetainableQuota>(
+  previousMap: Record<string, T>,
+  next: Record<string, T>,
+  hasReading: (quota: T) => boolean = (quota) => Boolean(quota.observedAt)
+): Record<string, T> {
+  let retained = next;
+  for (const [key, quota] of Object.entries(next)) {
+    const previous = previousMap[key];
+    if (!previous || quota === previous || quota.resetPending) continue;
+    if (previous.resetPending) {
+      if (showsReset(quota, previous.resetPending)) continue;
+      if (retained === next) retained = { ...next };
+      retained[key] = {
+        ...previous,
+        status: quota.status === 'success' ? 'error' : quota.status,
+        failure: quota.failure,
+      };
+      continue;
+    }
+    if (
+      (quota.status !== 'loading' && quota.status !== 'error') ||
+      quota.observedAt ||
+      !hasReading(previous)
+    )
+      continue;
+    if (retained === next) retained = { ...next };
+    retained[key] = {
+      ...previous,
+      status: quota.status,
+      error: quota.error,
+      errorStatus: quota.errorStatus,
+      failure: quota.failure,
+      stale: quota.status === 'error' || previous.stale,
+    };
+  }
+  return retained;
+}
+
 export const useQuotaStore = create<QuotaStoreState>((set) => ({
   cacheGeneration: 0,
   fileGenerations: {},
@@ -102,41 +159,28 @@ export const useQuotaStore = create<QuotaStoreState>((set) => ({
   clearCodexCreditOverageOperations: () => set({ codexCreditOverageOperations: {} }),
   setAntigravityQuota: (updater) =>
     set((state) => ({
-      antigravityQuota: resolveUpdater(updater, state.antigravityQuota),
+      antigravityQuota: retainReadings(
+        state.antigravityQuota,
+        resolveUpdater(updater, state.antigravityQuota)
+      ),
     })),
   setClaudeQuota: (updater) =>
-    set((state) => {
-      const next = resolveUpdater(updater, state.claudeQuota);
-      let retained = next;
-      for (const [key, quota] of Object.entries(next)) {
-        const previous = state.claudeQuota[key];
-        if (
-          previous &&
-          quota !== previous &&
-          (quota.status === 'loading' || quota.status === 'error') &&
-          !quota.observedAt &&
-          (previous.observedAt ||
-            previous.windows.length ||
-            previous.extraUsage ||
-            previous.dollarWindows?.length)
-        ) {
-          if (retained === next) retained = { ...next };
-          retained[key] = {
-            ...quota,
-            windows: previous.windows,
-            extraUsage: previous.extraUsage,
-            dollarWindows: previous.dollarWindows,
-            observedAt: previous.observedAt,
-            planType: previous.planType,
-            stale: quota.status === 'error' || previous.stale,
-          };
-        }
-      }
-      return { claudeQuota: retained };
-    }),
+    set((state) => ({
+      claudeQuota: retainReadings(
+        state.claudeQuota,
+        resolveUpdater(updater, state.claudeQuota),
+        (quota) =>
+          Boolean(
+            quota.observedAt ||
+            quota.windows.length ||
+            quota.extraUsage ||
+            quota.dollarWindows?.length
+          )
+      ),
+    })),
   setCodexQuota: (updater) =>
     set((state) => ({
-      codexQuota: resolveUpdater(updater, state.codexQuota),
+      codexQuota: retainReadings(state.codexQuota, resolveUpdater(updater, state.codexQuota)),
     })),
   setDevinQuota: (updater) =>
     set((state) => ({
@@ -147,7 +191,9 @@ export const useQuotaStore = create<QuotaStoreState>((set) => ({
       kimiQuota: resolveUpdater(updater, state.kimiQuota),
     })),
   setCopilotQuota: (updater) =>
-    set((state) => ({ copilotQuota: resolveUpdater(updater, state.copilotQuota) })),
+    set((state) => ({
+      copilotQuota: retainReadings(state.copilotQuota, resolveUpdater(updater, state.copilotQuota)),
+    })),
   setMetaQuota: (updater) =>
     set((state) => ({ metaQuota: resolveUpdater(updater, state.metaQuota) })),
   setPluginQuota: (updater) =>

@@ -176,6 +176,7 @@ export function AuthFilesPage() {
   } = useAuthFilesData({ onFilesMutated: invalidateDerivedCaches });
 
   const { signInHandler, signInDialog } = useAccountSignIn(
+    files,
     useCallback(
       (file) => {
         invalidateDerivedCaches([file.name]);

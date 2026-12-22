@@ -8,7 +8,8 @@ export type FlowView = 'idle' | 'flow' | 'success' | 'failed';
  */
 export const resolveFlowView = (state: ProviderFlowState): FlowView => {
   if (state.status === 'success') return 'success';
-  if (state.url || state.status === 'waiting') return 'flow';
+  // A resumed session has no link any more, but still accepts the final address.
+  if (state.url || state.state || state.status === 'waiting') return 'flow';
   if (state.status === 'error') return 'failed';
   return 'idle';
 };

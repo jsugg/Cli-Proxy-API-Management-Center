@@ -6,6 +6,8 @@ import {
   subscriptionBrandForType,
   summarizeSubscriptions,
 } from './subscriptions';
+import type { AccountLimit } from '@/features/quota/accountLimit';
+import { useAccountReadings } from '@/features/quota/hooks/useAccountReadings';
 import { getErrorMessage } from '@/utils/helpers';
 import { useAuthStore, useConfigStore } from '@/stores';
 import {
@@ -379,7 +381,8 @@ const toggleSponsorConfig = async (raw: SponsorProviderRaw, disabled: boolean) =
 
 export const buildProviderGroups = (
   config: Config,
-  authFiles?: readonly AuthFileItem[]
+  authFiles?: readonly AuthFileItem[],
+  readingOf?: (file: AuthFileItem) => AccountLimit | null
 ): ProviderGroup[] => {
   const accountsByBrand = new Map<ProviderBrand, AuthFileItem[]>();
   for (const file of authFiles ?? []) {
@@ -498,7 +501,13 @@ export const buildProviderGroups = (
       id: brand,
       resources,
       ...(authFiles && isSubscriptionBrand(brand)
-        ? { subscriptions: summarizeSubscriptions(accountsByBrand.get(brand) ?? []) }
+        ? {
+            subscriptions: summarizeSubscriptions(
+              accountsByBrand.get(brand) ?? [],
+              undefined,
+              readingOf
+            ),
+          }
         : {}),
     });
     return groups;
@@ -602,13 +611,14 @@ export function useProviderWorkbench(): UseProviderWorkbenchResult {
 
   /* ------------------- snapshot 计算 ------------------- */
 
+  const readingOf = useAccountReadings();
   const snapshot = useMemo<ProviderSnapshot | null>(() => {
     if (!config) return null;
     return {
       fetchedAt,
-      groups: buildProviderGroups(config, authFiles),
+      groups: buildProviderGroups(config, authFiles, readingOf),
     };
-  }, [config, fetchedAt, authFiles]);
+  }, [config, fetchedAt, authFiles, readingOf]);
 
   /* ------------------- mutations ------------------- */
 

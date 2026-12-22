@@ -404,6 +404,7 @@ export function QuotaPage() {
   );
 
   const { signInHandler, signInDialog } = useAccountSignIn(
+    files,
     useCallback(
       (file) => {
         useQuotaStore.getState().clearQuotaCache([file.name]);

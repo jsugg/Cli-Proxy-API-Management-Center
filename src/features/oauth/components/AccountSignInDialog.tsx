@@ -1,7 +1,13 @@
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useThemeStore } from '@/stores';
+import {
+  clearSignInSession,
+  saveSignInSession,
+  type SignInSession,
+} from '@/services/storage/signInSession';
 import { useOAuthFlows } from '../hooks/useOAuthFlows';
+import { pendingSignIn } from '../pendingSignIn';
 import {
   OAUTH_PROVIDERS,
   resolveThemedIcon,
@@ -15,6 +21,8 @@ export interface AccountSignInDialogProps {
   /** Credential file to renew; the hub refuses a different account. */
   fileName: string;
   accountLabel: string;
+  /** Session to return to after a reload, instead of opening a new one. */
+  resume?: SignInSession;
   open: boolean;
   onClose: () => void;
   onSignedIn: () => void;
@@ -25,6 +33,7 @@ export function AccountSignInDialog({
   card,
   fileName,
   accountLabel,
+  resume,
   open,
   onClose,
   onSignedIn,
@@ -42,12 +51,33 @@ export function AccountSignInDialog({
   const startRef = useRef(() => {});
   useEffect(() => {
     startRef.current = () => {
-      if (!state.status) void flows.startAuth(card.id);
+      if (state.status) return;
+      if (resume) flows.resumeAuth(card.id, resume.state);
+      else void flows.startAuth(card.id);
     };
   });
   useEffect(() => {
     if (open) startRef.current();
   }, [open]);
+
+  const pending = pendingSignIn(open, state);
+  const startedRef = useRef(resume);
+  useEffect(() => {
+    if (pending === undefined) return;
+    if (pending === null) {
+      clearSignInSession();
+      return;
+    }
+    if (startedRef.current?.state !== pending) {
+      startedRef.current = {
+        state: pending,
+        provider: card.id,
+        name: fileName,
+        startedAt: Date.now(),
+      };
+    }
+    saveSignInSession(startedRef.current);
+  }, [card.id, fileName, pending]);
 
   return (
     <OAuthFlowDialog

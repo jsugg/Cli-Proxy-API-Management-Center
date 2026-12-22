@@ -934,6 +934,7 @@
     "search_empty": "Không có ánh xạ nào khớp"
   },
   "auth_login": {
+    "resumed_hint": "Lần đăng nhập này vẫn còn hiệu lực. Hãy dán địa chỉ cuối cùng bên dưới, hoặc bắt đầu lại để lấy liên kết mới.",
     "account_title": "Đăng nhập lại",
     "account_hint": "Hãy dùng đúng tài khoản của thẻ này và giữ trang này mở.",
     "callback_invalid": "Đó không phải địa chỉ cuối cùng. Hãy sao chép toàn bộ địa chỉ của trang cuối, gồm cả phần code và state.",

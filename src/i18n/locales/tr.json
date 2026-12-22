@@ -1004,6 +1004,7 @@
     "search_empty": "Aramayla Eşleşen Eşleme Yok"
   },
   "auth_login": {
+    "resumed_hint": "Bu oturum açma hâlâ açık. Son adresi aşağıya yapıştırın veya yeni bağlantı için baştan başlayın.",
     "account_title": "Yeniden oturum aç",
     "account_hint": "Bu karttaki hesabın aynısını kullanın ve bu sayfayı açık tutun.",
     "callback_invalid": "Bu son adres değil. Son sayfanın adresini code ve state bölümleriyle birlikte eksiksiz kopyalayın.",

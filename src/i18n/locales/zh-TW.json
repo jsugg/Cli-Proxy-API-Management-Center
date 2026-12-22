@@ -996,6 +996,7 @@
     "search_empty": "沒有符合的對應"
   },
   "auth_login": {
+    "resumed_hint": "本次登入仍然有效。請在下方貼上最終網址，或重新開始以取得新連結。",
     "account_title": "重新登入",
     "account_hint": "請使用此卡片對應的同一帳號，並保持本頁面開啟。",
     "callback_invalid": "這不是最終網址。請複製最後一個頁面的完整網址，包括 code 和 state 部分。",

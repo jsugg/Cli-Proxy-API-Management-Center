@@ -192,10 +192,26 @@ function Step({
   );
 }
 
-function OpenStep({ state, text }: OAuthFlowDialogProps) {
+function OpenStep({ providerId, state, text, onStart }: OAuthFlowDialogProps) {
   const { t } = useTranslation();
   const url = state.url;
   const parts = url ? splitAuthUrl(url) : null;
+
+  if (!url && state.state) {
+    return (
+      <Step title={t('auth_login.step_open_auth_page')}>
+        <p className={styles.stepHint}>{t('auth_login.resumed_hint')}</p>
+        {/* Devin's session must be cancelled first, from the status bar. */}
+        {providerId !== 'devin' && (
+          <div>
+            <button type="button" className={styles.secondary} onClick={onStart}>
+              {t('auth_login.restart_login')}
+            </button>
+          </div>
+        )}
+      </Step>
+    );
+  }
 
   return (
     <Step title={t('auth_login.step_open_auth_page')}>
@@ -241,7 +257,8 @@ function CallbackStep({
   const feedbackId = useId();
   const isXai = providerId === 'xai';
   const isDevin = providerId === 'devin';
-  const disabled = !state.url || (isDevin && (state.cancelling || state.status !== 'waiting'));
+  const disabled =
+    !(state.url || state.state) || (isDevin && (state.cancelling || state.status !== 'waiting'));
   const hintKey = isXai
     ? 'auth_login.xai_callback_hint'
     : isDevin
@@ -327,7 +344,7 @@ function FlowStatusBar({ providerId, state, text, onStart, onCancel }: OAuthFlow
   const { t } = useTranslation();
   const isDevin = providerId === 'devin';
   const failed = state.status === 'error';
-  const generating = !failed && !state.url;
+  const generating = !failed && !state.url && !state.state;
   // Devin 会话在服务端可能仍挂着：必须先取消才能重开
   const canCancel = isDevin && Boolean(state.state);
 

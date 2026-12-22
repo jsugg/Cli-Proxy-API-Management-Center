@@ -1004,6 +1004,7 @@
     "search_empty": "No mappings match your search"
   },
   "auth_login": {
+    "resumed_hint": "This sign-in is still open. Paste the final address below, or start over for a new link.",
     "account_title": "Sign in again",
     "account_hint": "Use the same account as this card, and keep this page open.",
     "callback_invalid": "That is not the final address. Copy the whole address of the last page, including the code and state parts.",

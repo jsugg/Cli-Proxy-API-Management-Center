@@ -1,4 +1,5 @@
 import { summarizeAvailability } from '@/features/authFiles/availability';
+import type { AccountLimit } from '@/features/quota/accountLimit';
 import type { AuthFileItem } from '@/types/authFile';
 import type { ProviderBrand, ProviderSubscriptionSummary } from './types';
 
@@ -32,9 +33,10 @@ export const shouldShowSubscriptionSummary = (
 /** `active` means usable now: limited, failing and disabled accounts are counted apart. */
 export function summarizeSubscriptions(
   accounts: readonly AuthFileItem[],
-  nowMs: number = Date.now()
+  nowMs: number = Date.now(),
+  readingOf?: (file: AuthFileItem) => AccountLimit | null
 ): ProviderSubscriptionSummary {
-  const summary = summarizeAvailability(accounts, nowMs);
+  const summary = summarizeAvailability(accounts, nowMs, readingOf);
   return {
     total: summary.total,
     active: summary.available,

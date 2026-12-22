@@ -996,6 +996,7 @@
     "search_empty": "没有匹配的映射"
   },
   "auth_login": {
+    "resumed_hint": "本次登录仍然有效。请在下方粘贴最终地址，或重新开始以获取新链接。",
     "account_title": "重新登录",
     "account_hint": "请使用此卡片对应的同一账号，并保持本页面打开。",
     "callback_invalid": "这不是最终地址。请复制最后一个页面的完整地址，包括 code 和 state 部分。",

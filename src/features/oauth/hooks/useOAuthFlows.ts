@@ -241,6 +241,13 @@ export function useOAuthFlows({
     );
   };
 
+  /** Return to a session opened before this page was reloaded; its link is gone. */
+  const resumeAuth = (provider: string, state: string) => {
+    const attempt = attempts.current.begin(provider);
+    updateProviderState(provider, { status: 'waiting', state, polling: true });
+    startPolling(provider, state, attempt);
+  };
+
   const cancelAuth = async (provider: string) => {
     const state = states[provider]?.state;
     if (provider !== 'devin' || !state || states[provider]?.cancelling) return;
@@ -473,6 +480,7 @@ export function useOAuthFlows({
     setLoginProxy,
     providerText,
     startAuth,
+    resumeAuth,
     cancelAuth,
     submitCallback,
     setCallbackInput,
